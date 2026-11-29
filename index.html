@@ -56,14 +56,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1a33;color:#fff;fon
     <div class="pill small" id="hudLevel">Рівень 1</div>
   </div>
   <div class="col r">
-    <button class="gear" id="btnSettings" aria-label="Налаштування">⚙️</button>
+    <div style="display:flex;gap:8px"><button class="gear" id="btnCalHud" aria-label="Калібрувати підлогу">📐</button><button class="gear" id="btnSettings" aria-label="Налаштування">⚙️</button></div>
     <div class="pill small" id="hudElves">🧝 0</div>
   </div>
 </div>
 <div id="hint" hidden>Торкнись екрана — кидай сніжки! ❄️</div>
 <div id="banner"></div>
 <div id="calib" class="calib" hidden>
-  <div>🎯 Наведи приціл на підлогу за 2 кроки від себе<div class="sub">Висота телефона ≈ <b id="calVal">1.0</b> м</div></div>
+  <div>🎯 Наведи приціл на підлогу за 2 кроки від себе<div class="sub">Висота телефона ≈ <b id="calVal">1.0</b> м · сітка має лежати на підлозі</div></div>
+  <div class="step" style="justify-content:center;margin-top:8px"><button id="cMinus">−</button><span class="sub">підігнати</span><button id="cPlus">+</button></div>
   <button class="big" id="calOk">✔ Це підлога</button>
   <button class="big gray" id="calSkip">Пропустити</button>
 </div>
@@ -94,6 +95,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1a33;color:#fff;fon
     <div class="row"><div>Швидкість ельфів</div>
       <div class="seg" id="spdSeg"><button data-s="0.7">Тихо</button><button data-s="1" class="on">Звичайно</button><button data-s="1.4">Швидко</button></div></div>
     <button class="big alt" id="btnCal">🎯 Калібрувати підлогу</button>
+    <div class="row"><div>Де з'являються ельфи<div class="sub">Відстань від гравця</div></div>
+      <div class="seg" id="distSeg"><button data-d="6">6 м</button><button data-d="9" class="on">9 м</button><button data-d="14">14 м</button></div></div>
     <div class="row"><div>Звук</div><div class="seg"><button id="sndBtn" class="on">🔊</button></div></div>
     <button class="big alt" id="btnResume">▶ Продовжити</button>
     <button class="big gray" id="btnRestart">↺ Почати заново</button>
@@ -124,7 +127,7 @@ window.addEventListener('resize', resize); resize();
 /* ---------- стан ---------- */
 const S = {
   started: false, paused: true, camOn: false,
-  hits: 0, level: 1, best: 0, camH: 1.1, spd: 1, sound: true,
+  hits: 0, level: 1, best: 0, camH: 1.1, spd: 1, dist: 9, calAdj: 0, sound: true,
   time: 0, play: 0, lastThrow: -1, id: 1, breaks: 0, hintOff: false,
   elves: [], balls: [], parts: [], texts: [], splats: [], flakes: [],
   yaw: 0, pitch: -0.35, gridUntil: 4
@@ -221,7 +224,7 @@ function spawnElf(initial) {
   const gn = Math.random() < 0.38;
   const frontal = initial || Math.random() < 0.72;
   const ang = cam.head + (frontal ? rnd(-0.9, 0.9) : rnd(-Math.PI, Math.PI));
-  const dist = rnd(4, 6) + (initial ? rnd(0, 1) : 0);
+  const dist = S.dist * rnd(1, 1.3) + (initial ? rnd(0, 1) : 0);
   const sc = rnd(0.9, 1.15);
   S.elves.push({
     id: S.id++, e: Math.sin(ang) * dist, n: Math.cos(ang) * dist,
@@ -389,7 +392,7 @@ function drawDemoBg() {
   let g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#16275a'); g.addColorStop(0.6, '#2c3f86'); g.addColorStop(1, '#25366f');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  const R = 16, uF = -S.camH;
+  const R = 30, uF = -S.camH;
   const poly = clipPoly([cs(-R, -R, uF), cs(R, -R, uF), cs(R, R, uF), cs(-R, R, uF)]);
   if (poly.length > 2) {
     g = ctx.createLinearGradient(0, H * 0.25, 0, H);
@@ -403,9 +406,9 @@ function drawDemoBg() {
   ctx.stroke();
   // гірлянди по колу
   for (let i = 0; i < 72; i++) {
-    const a = i / 72 * TAU, e = Math.sin(a) * 11, n = Math.cos(a) * 11, u = 0.9 + Math.sin(a * 6) * 0.3;
+    const a = i / 72 * TAU, e = Math.sin(a) * 24, n = Math.cos(a) * 24, u = 0.9 + Math.sin(a * 6) * 0.3;
     if (!proj(e, n, u)) continue;
-    const col = CONF[i % CONF.length], pul = 0.55 + 0.45 * Math.sin(S.time * 3 + i), r = Math.max(2, FOC * 0.1 / P.z);
+    const col = CONF[i % CONF.length], pul = 0.55 + 0.45 * Math.sin(S.time * 3 + i), r = Math.max(2, FOC * 0.22 / P.z);
     ctx.globalAlpha = 0.25 * pul; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(P.x, P.y, r * 3, 0, TAU); ctx.fill();
     ctx.globalAlpha = 0.5 + 0.5 * pul; ctx.beginPath(); ctx.arc(P.x, P.y, r, 0, TAU); ctx.fill();
   }
@@ -414,7 +417,7 @@ function drawDemoBg() {
 function drawGrid() {
   const uF = -S.camH;
   ctx.strokeStyle = 'rgba(120,235,255,.6)'; ctx.lineWidth = 2; ctx.beginPath();
-  for (let k = -8; k <= 8; k++) { line3(k, -8, uF, k, 8, uF); line3(-8, k, uF, 8, k, uF); }
+  for (let k = -16; k <= 16; k++) { line3(k, -16, uF, k, 16, uF); line3(-16, k, uF, 16, k, uF); }
   ctx.stroke();
 }
 
@@ -505,7 +508,7 @@ function render() {
   ctx.clearRect(0, 0, W, H); ctx.globalAlpha = 1;
   if (!S.camOn) drawDemoBg();
   if (S.started && (S.calib || S.time < S.gridUntil || !$('settings').hidden)) drawGrid();
-  if (S.calib) { const dp = calDepth() / D; $('calVal').textContent = dp < 8 ? 'нахили телефон нижче' : calHeight().toFixed(1); }
+  if (S.calib) { const dp = calDepth() / D; if (dp >= 8) S.camH = calHeight(); $('calVal').textContent = dp < 8 ? 'нахили телефон нижче' : calHeight().toFixed(1); }
 
   // сліди сніжок на підлозі
   for (const sp of S.splats) {
@@ -648,13 +651,13 @@ async function startCamera() {
 }
 let calReset = false;
 function calDepth() { return Math.asin(clamp(-cam.f[2], -1, 1)); }
-function calHeight() { return clamp(1.5 * Math.tan(calDepth()), 0.5, 1.8); }
+function calHeight() { return clamp(1.5 * Math.tan(calDepth()) + S.calAdj, 0.5, 1.8); }
 function beginCalib(reset) {
-  calReset = reset; S.calib = true; S.paused = true;
+  calReset = reset; S.calib = true; S.paused = true; S.calAdj = 0; S.camH0 = S.camH;
   $('calib').hidden = false; $('hud').hidden = true; $('btnThrow').hidden = true; $('hint').hidden = true;
 }
 function endCalib(apply) {
-  if (apply) { S.camH = Math.round(calHeight() * 10) / 10; hv(); }
+  if (apply) { S.camH = Math.round(calHeight() * 10) / 10; hv(); } else S.camH = S.camH0;
   S.calib = false; $('calib').hidden = true; $('hud').hidden = false; $('btnThrow').hidden = false;
   if (calReset) resetGame();
   S.paused = false; S.gridUntil = S.time + 3;
@@ -709,6 +712,9 @@ $('btnDemo').addEventListener('click', () => start(false));
 function openSettings(open) { $('settings').hidden = !open; S.paused = open || !S.started || S.calib; }
 $('btnSettings').addEventListener('click', () => openSettings(true));
 $('calOk').addEventListener('click', () => { if (calDepth() / D >= 8) endCalib(true); });
+$('cMinus').addEventListener('click', () => { S.calAdj = Math.round((S.calAdj - 0.1) * 10) / 10; });
+$('cPlus').addEventListener('click', () => { S.calAdj = Math.round((S.calAdj + 0.1) * 10) / 10; });
+$('btnCalHud').addEventListener('click', () => beginCalib(false));
 $('calSkip').addEventListener('click', () => endCalib(false));
 $('btnCal').addEventListener('click', () => { openSettings(false); beginCalib(false); });
 $('btnResume').addEventListener('click', () => openSettings(false));
@@ -716,6 +722,10 @@ $('btnRestart').addEventListener('click', () => { resetGame(); openSettings(fals
 const hv = () => { $('hVal').textContent = S.camH.toFixed(1) + ' м'; };
 $('hMinus').addEventListener('click', () => { S.camH = clamp(Math.round((S.camH - 0.1) * 10) / 10, 0.5, 1.8); hv(); });
 $('hPlus').addEventListener('click', () => { S.camH = clamp(Math.round((S.camH + 0.1) * 10) / 10, 0.5, 1.8); hv(); });
+$('distSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; S.dist = +b.dataset.d;
+  [...$('distSeg').children].forEach(x => x.classList.toggle('on', x === b));
+});
 $('spdSeg').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; S.spd = +b.dataset.s;
   [...$('spdSeg').children].forEach(x => x.classList.toggle('on', x === b));
