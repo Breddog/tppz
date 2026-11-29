@@ -11,6 +11,7 @@
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:#0b1a33;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 #video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;display:none;background:#000}
+#ui{position:fixed;inset:0}
 #cv{position:fixed;inset:0;width:100%;height:100%;display:block}
 .hud{position:fixed;left:0;right:0;top:0;padding:calc(10px + var(--sat)) calc(12px + var(--sar)) 0 calc(12px + var(--sal));display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
 .col{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
@@ -48,6 +49,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1a33;color:#fff;fon
 </head>
 <body>
 <video id="video" playsinline muted autoplay></video>
+<div id="ui">
 <canvas id="cv"></canvas>
 
 <div class="hud" id="hud" hidden>
@@ -63,30 +65,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1a33;color:#fff;fon
 <div id="hint" hidden>Торкнись екрана — кидай сніжки! ❄️</div>
 <div id="banner"></div>
 <div id="calib" class="calib" hidden>
-  <div>🎯 Наведи приціл на підлогу за 2 кроки від себе<div class="sub">Висота телефона ≈ <b id="calVal">1.0</b> м · сітка має лежати на підлозі</div></div>
+  <div>🎯 <span id="calMsg">Наведи приціл на підлогу за 2 кроки від себе</span><div class="sub">Висота телефона ≈ <b id="calVal">1.0</b> м · сітка має лежати на підлозі</div></div>
   <div class="step" style="justify-content:center;margin-top:8px"><button id="cMinus">−</button><span class="sub">підігнати</span><button id="cPlus">+</button></div>
   <button class="big" id="calOk">✔ Це підлога</button>
   <button class="big gray" id="calSkip">Пропустити</button>
 </div>
 <button id="btnThrow" hidden aria-label="Кинути сніжку">❄️</button>
-
-<div id="start" class="overlay">
-  <div class="card">
-    <h1>🎄 Новорічні ельфи</h1>
-    <p>Ходи по кімнаті й дивись на екран: по підлозі до тебе біжать ельфи та гноми!</p>
-    <ul>
-      <li>❄️ Торкнись екрана — летить сніжка</li>
-      <li>🎯 Влучив — ельфів стає <b>більше й більше</b></li>
-      <li>↩️ Озирайся: стрілки покажуть, де вони</li>
-    </ul>
-    <button class="big" id="btnStart">▶ Грати з камерою</button>
-    <button class="big alt" id="btnDemo">Без камери (кімната-демо)</button>
-    <div id="status"></div>
-    <p class="warn">⚠️ Грай із дорослими поруч. Прибери з підлоги речі, ходи повільно й поглядай під ноги.</p>
-    <p class="warn" id="bestLine" hidden></p>
-  </div>
-</div>
-
 <div id="settings" class="overlay" hidden>
   <div class="card">
     <h1>⚙️ Налаштування</h1>
@@ -97,9 +81,29 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1a33;color:#fff;fon
     <button class="big alt" id="btnCal">🎯 Калібрувати підлогу</button>
     <div class="row"><div>Де з'являються ельфи<div class="sub">Відстань від гравця</div></div>
       <div class="seg" id="distSeg"><button data-d="6">6 м</button><button data-d="9" class="on">9 м</button><button data-d="14">14 м</button></div></div>
+    <div class="row" id="occRow" hidden><div>Ховати за меблями<div class="sub">Карта глибини ARCore</div></div><div class="seg"><button id="occBtn" class="on">Так</button></div></div>
     <div class="row"><div>Звук</div><div class="seg"><button id="sndBtn" class="on">🔊</button></div></div>
     <button class="big alt" id="btnResume">▶ Продовжити</button>
     <button class="big gray" id="btnRestart">↺ Почати заново</button>
+  </div>
+</div>
+</div>
+
+<div id="start" class="overlay">
+  <div class="card">
+    <h1>🎄 Новорічні ельфи</h1>
+    <p>Ходи по кімнаті й дивись на екран: по підлозі до тебе біжать ельфи та гноми!</p>
+    <ul>
+      <li>❄️ Торкнись екрана — летить сніжка</li>
+      <li>🎯 Влучив — ельфів стає <b>більше й більше</b></li>
+      <li>↩️ Озирайся: стрілки покажуть, де вони</li>
+    </ul>
+    <button class="big" id="btnXR" hidden>📱 AR з ARCore — рекомендовано</button>
+    <button class="big" id="btnStart">▶ Грати з камерою</button>
+    <button class="big alt" id="btnDemo">Без камери (кімната-демо)</button>
+    <div id="status"></div>
+    <p class="warn">⚠️ Грай із дорослими поруч. Прибери з підлоги речі, ходи повільно й поглядай під ноги.</p>
+    <p class="warn" id="bestLine" hidden></p>
   </div>
 </div>
 
@@ -127,13 +131,15 @@ window.addEventListener('resize', resize); resize();
 /* ---------- стан ---------- */
 const S = {
   started: false, paused: true, camOn: false,
-  hits: 0, level: 1, spawnT: 0, best: 0, camH: 1.1, spd: 1, dist: 9, calAdj: 0, sound: true,
+  floor: -1.1, xr: false, hits: 0, level: 1, spawnT: 0, best: 0, camH: 1.1, spd: 1, dist: 9, calAdj: 0, sound: true,
   time: 0, play: 0, lastThrow: -1, id: 1, breaks: 0, hintOff: false,
   elves: [], balls: [], parts: [], texts: [], splats: [], flakes: [],
   yaw: 0, pitch: -0.35, gridUntil: 4
 };
 const sensor = { a: 0, b: 0, g: 0, has: false };
-// Світ у системі ENU: x = схід, y = північ, z = вгору. Камера в початку координат, підлога на z = -camH.
+// Світ у системі ENU: e = схід, n = північ, u = вгору. Позиція камери pl, рівень підлоги S.floor (абсолютний u).
+// У гіро-режимі pl = (0,0,0), а підлога = -camH; у WebXR pl і S.floor дає ARCore.
+const pl = { e: 0, n: 0, u: 0 };
 const cam = { r: [1, 0, 0], u: [0, 0, 1], f: [0, 1, 0], rh: [1, 0], fh: [0, 1], head: 0, roll: 0 };
 try { S.best = +localStorage.getItem('elfBest') || 0; } catch (e) {}
 
@@ -152,6 +158,7 @@ function screenAngle() {
   return window.orientation || 0;
 }
 function updateCam() {
+  if (S.xr) return;
   let r, u, f;
   if (sensor.has) {
     const a = sensor.a * D, b = sensor.b * D, g = sensor.g * D;
@@ -169,6 +176,10 @@ function updateCam() {
     f = [sy * cp, cy * cp, sp]; r = [cy, -sy, 0];
     u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
   }
+  S.floor = S.floor;
+  setAxes(r, u, f);
+}
+function setAxes(r, u, f) {
   cam.r = r; cam.u = u; cam.f = f;
   let hx = r[0], hy = r[1], l = Math.hypot(hx, hy);
   if (l < 0.2) { hx = f[1]; hy = -f[0]; l = Math.hypot(hx, hy) || 1; }
@@ -179,6 +190,7 @@ function updateCam() {
 }
 const P = { x: 0, y: 0, z: 0 };
 function proj(e, n, u) {
+  e -= pl.e; n -= pl.n; u -= pl.u;
   const z = e * cam.f[0] + n * cam.f[1] + u * cam.f[2];
   P.z = z;
   if (z < NEAR) return false;
@@ -188,6 +200,7 @@ function proj(e, n, u) {
   return true;
 }
 function cs(e, n, u) {
+  e -= pl.e; n -= pl.n; u -= pl.u;
   return [e * cam.r[0] + n * cam.r[1] + u * cam.r[2], e * cam.u[0] + n * cam.u[1] + u * cam.u[2], e * cam.f[0] + n * cam.f[1] + u * cam.f[2]];
 }
 function toScr(p) { return [W / 2 + FOC * p[0] / p[2], H / 2 - FOC * p[1] / p[2]]; }
@@ -227,7 +240,7 @@ function spawnElf(initial) {
   const dist = S.dist * rnd(1, 1.3) + (initial ? rnd(0, 1) : 0);
   const sc = rnd(0.9, 1.15);
   S.elves.push({
-    id: S.id++, e: Math.sin(ang) * dist, n: Math.cos(ang) * dist,
+    id: S.id++, e: pl.e + Math.sin(ang) * dist, n: pl.n + Math.cos(ang) * dist,
     speed: rnd(0.5, 0.75), phase: rnd(0, TAU), wob: rnd(0, TAU), wobAmp: rnd(0.2, 0.7),
     kind: gn ? 1 : 0, pal: (Math.random() * PALS.length) | 0, scale: sc, hh: (gn ? 0.55 : 0.65) * sc,
     state: 'run', t: 0, age: 0, puff: rnd(0, 0.2), seed: Math.random() * 1000
@@ -260,7 +273,7 @@ function pickTarget(sx, sy) {
   let best = null, bd = 1e9;
   for (const el of S.elves) {
     if (el.state !== 'run') continue;
-    if (!proj(el.e, el.n, -S.camH + 0.5 * el.hh)) continue;
+    if (!proj(el.e, el.n, S.floor + 0.5 * el.hh)) continue;
     const rad = Math.max(60, FOC * el.hh * 0.9 / P.z);
     const d = Math.hypot(P.x - sx, P.y - sy);
     if (d < rad && d < bd) { bd = d; best = el; }
@@ -270,12 +283,12 @@ function pickTarget(sx, sy) {
 function throwBall(sx, sy) {
   if (S.paused || S.time - S.lastThrow < 0.18) return;
   S.lastThrow = S.time; hideHint();
-  const o = [cam.r[0] * 0.14 - cam.u[0] * 0.2, cam.r[1] * 0.14 - cam.u[1] * 0.2, cam.r[2] * 0.14 - cam.u[2] * 0.2];
+  const o = [pl.e + cam.r[0] * 0.14 - cam.u[0] * 0.2, pl.n + cam.r[1] * 0.14 - cam.u[1] * 0.2, pl.u + cam.r[2] * 0.14 - cam.u[2] * 0.2];
   const tg = pickTarget(sx, sy);
   let d;
   if (tg) {                                  // допомога прицілу: для малюків
-    const dd = Math.hypot(tg.e, tg.n) || 1, vx = -tg.e / dd * tg.speed * elfSpeedMul(), vy = -tg.n / dd * tg.speed * elfSpeedMul();
-    const tu = -S.camH + 0.5 * tg.hh;
+    const dx0 = pl.e - tg.e, dy0 = pl.n - tg.n, dd = Math.hypot(dx0, dy0) || 1, vx = dx0 / dd * tg.speed * elfSpeedMul(), vy = dy0 / dd * tg.speed * elfSpeedMul();
+    const tu = S.floor + 0.5 * tg.hh;
     let t = 0.5, px = tg.e, py = tg.n;
     for (let i = 0; i < 3; i++) {
       px = tg.e + vx * t; py = tg.n + vy * t;
@@ -296,19 +309,19 @@ function onHit(el, bx, by, bu) {
   el.state = 'hit'; el.t = 0;
   S.hits++;
   burst(bx, by, bu, 'snow', 14, true);
-  burst(el.e, el.n, -S.camH + 0.5 * el.hh, 'confetti', 18);
-  if (proj(el.e, el.n, -S.camH + el.hh + 0.1)) text(P.x, P.y, pick(['Ура!', 'Бах!', 'Влучив!', 'Супер!', 'Ха-ха!', 'Є!', 'Класно!']), pick(['#fff6a8', '#9ff0ff', '#ffb3d9', '#c8ffb0']), 34);
+  burst(el.e, el.n, S.floor + 0.5 * el.hh, 'confetti', 18);
+  if (proj(el.e, el.n, S.floor + el.hh + 0.1)) text(P.x, P.y, pick(['Ура!', 'Бах!', 'Влучив!', 'Супер!', 'Ха-ха!', 'Є!', 'Класно!']), pick(['#fff6a8', '#9ff0ff', '#ffb3d9', '#c8ffb0']), 34);
   sfx.hit(); buzz(25);
   if (S.hits % 10 === 0) {
     S.level++; sfx.level();
     banner('🎉 Рівень ' + S.level + '!\nЕльфів більше, і вони швидші!', 2400);
-    for (let i = 0; i < 4; i++) burst(rnd(-2, 2), rnd(2, 5), rnd(-0.5, 1.5), 'confetti', 20);
+    for (let i = 0; i < 4; i++) burst(pl.e + rnd(-2, 2), pl.n + rnd(2, 5), pl.u + rnd(-0.5, 1.5), 'confetti', 20);
   }
   if (S.hits > S.best) { S.best = S.hits; try { localStorage.setItem('elfBest', S.best); } catch (e) {} }
   updHud();
 }
 function tickle(el) {
-  burst(el.e, el.n, -S.camH + 0.5 * el.hh, 'confetti', 14);
+  burst(el.e, el.n, S.floor + 0.5 * el.hh, 'confetti', 14);
   text(W / 2, H * 0.62, 'Хі-хі! 🎁', '#ffe58a', 38);
   sfx.tickle(); buzz(40);
   el.dead = true;
@@ -328,12 +341,12 @@ function update(dt) {
   for (const el of S.elves) {
     el.age += dt; el.t += dt;
     if (el.state === 'run') {
-      const d = Math.hypot(el.e, el.n) || 0.01, ux = -el.e / d, un = -el.n / d;
+      const ex = pl.e - el.e, en = pl.n - el.n, d = Math.hypot(ex, en) || 0.01, ux = ex / d, un = en / d;
       const wob = Math.sin(S.time * 1.6 + el.wob) * el.wobAmp * Math.min(1, d / 3);
       el.e += (ux * el.speed * sm - un * wob) * dt; el.n += (un * el.speed * sm + ux * wob) * dt;
       el.phase += dt * (6 + el.speed * sm * 3.5);
       el.puff -= dt;
-      if (el.puff <= 0) { el.puff = 0.22; if (S.parts.length < 500) S.parts.push({ e: el.e, n: el.n, u: -S.camH + 0.04, ve: 0, vn: 0, vu: 0.25, life: 0.55, max: 0.55, size: 0.04, col: '#fff', kind: 'puff', rot: 0, vr: 0 }); }
+      if (el.puff <= 0) { el.puff = 0.22; if (S.parts.length < 500) S.parts.push({ e: el.e, n: el.n, u: S.floor + 0.04, ve: 0, vn: 0, vu: 0.25, life: 0.55, max: 0.55, size: 0.04, col: '#fff', kind: 'puff', rot: 0, vr: 0 }); }
       if (d < 0.6) tickle(el);
     } else if (el.state === 'hit' && el.t > 0.6) el.dead = true;
   }
@@ -350,11 +363,11 @@ function update(dt) {
     b.age += dt; b.vu -= G * dt; b.e += b.ve * dt; b.n += b.vn * dt; b.u += b.vu * dt;
     for (const el of S.elves) {
       if (el.state !== 'run') continue;
-      const cx = el.e, cy = el.n, cz = -S.camH + 0.5 * el.hh;
+      const cx = el.e, cy = el.n, cz = S.floor + 0.5 * el.hh;
       if (Math.hypot(b.e - cx, b.n - cy, b.u - cz) < 0.5 * el.hh + 0.12) { onHit(el, b.e, b.n, b.u); b.dead = true; break; }
     }
-    if (!b.dead && b.u < -S.camH + 0.06) { b.dead = true; burst(b.e, b.n, -S.camH + 0.05, 'snow', 5, true); S.splats.push({ e: b.e, n: b.n, t: 0 }); sfx.miss(); }
-    if (b.age > 3.5 || Math.hypot(b.e, b.n) > 30) b.dead = true;
+    if (!b.dead && b.u < S.floor + 0.06) { b.dead = true; burst(b.e, b.n, S.floor + 0.05, 'snow', 5, true); S.splats.push({ e: b.e, n: b.n, t: 0 }); sfx.miss(); }
+    if (b.age > 3.5 || Math.hypot(b.e - pl.e, b.n - pl.n) > 30) b.dead = true;
   }
   S.balls = S.balls.filter(b => !b.dead);
 
@@ -362,7 +375,7 @@ function update(dt) {
     p.life -= dt;
     if (p.kind !== 'puff') p.vu -= 6 * dt;
     p.e += p.ve * dt; p.n += p.vn * dt; p.u += p.vu * dt; p.rot += p.vr * dt;
-    if (p.u < -S.camH + 0.02 && p.kind !== 'puff') { p.u = -S.camH + 0.02; p.vu = 0; p.ve *= 0.8; p.vn *= 0.8; }
+    if (p.u < S.floor + 0.02 && p.kind !== 'puff') { p.u = S.floor + 0.02; p.vu = 0; p.ve *= 0.8; p.vn *= 0.8; }
   }
   S.parts = S.parts.filter(p => p.life > 0);
   for (const s of S.splats) s.t += dt; S.splats = S.splats.filter(s => s.t < 3);
@@ -393,7 +406,7 @@ function drawDemoBg() {
   let g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#16275a'); g.addColorStop(0.6, '#2c3f86'); g.addColorStop(1, '#25366f');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  const R = 30, uF = -S.camH;
+  const R = 30, uF = S.floor;
   const poly = clipPoly([cs(-R, -R, uF), cs(R, -R, uF), cs(R, R, uF), cs(-R, R, uF)]);
   if (poly.length > 2) {
     g = ctx.createLinearGradient(0, H * 0.25, 0, H);
@@ -416,7 +429,7 @@ function drawDemoBg() {
   ctx.globalAlpha = 1;
 }
 function drawGrid() {
-  const uF = -S.camH;
+  const uF = S.floor;
   ctx.strokeStyle = 'rgba(120,235,255,.6)'; ctx.lineWidth = 2; ctx.beginPath();
   for (let k = -16; k <= 16; k++) { line3(k, -16, uF, k, 16, uF); line3(-16, k, uF, 16, k, uF); }
   ctx.stroke();
@@ -507,22 +520,25 @@ function render() {
   updateCam();
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.clearRect(0, 0, W, H); ctx.globalAlpha = 1;
+  if (!S.xr) { drawWorld2D(); if (S.calib) calLiveGyro(); }
+  drawOverlay();
+}
+function drawWorld2D() {
   if (!S.camOn) drawDemoBg();
   if (S.started && (S.calib || S.time < S.gridUntil || !$('settings').hidden)) drawGrid();
-  if (S.calib) { const dp = calDepth() / D; if (dp >= 8) S.camH = calHeight(); $('calVal').textContent = dp < 8 ? 'нахили телефон нижче' : calHeight().toFixed(1); }
 
   // сліди сніжок на підлозі
   for (const sp of S.splats) {
-    if (!proj(sp.e, sp.n, -S.camH)) continue;
-    const rx = FOC * 0.18 / P.z, ry = rx * clamp(S.camH / (Math.hypot(sp.e, sp.n) + 0.3), 0.15, 1);
+    if (!proj(sp.e, sp.n, S.floor)) continue;
+    const rx = FOC * 0.18 / P.z, ry = rx * clamp((pl.u - S.floor) / (Math.hypot(sp.e - pl.e, sp.n - pl.n) + 0.3), 0.15, 1);
     ctx.globalAlpha = Math.max(0, 1 - sp.t / 3) * 0.8; ctx.fillStyle = '#fff';
     ctx.beginPath(); ctx.ellipse(P.x, P.y, rx, ry, 0, 0, TAU); ctx.fill();
   }
   ctx.globalAlpha = 1;
   // тіні
   for (const el of S.elves) {
-    if (!proj(el.e, el.n, -S.camH)) continue;
-    const rx = FOC * 0.3 * el.hh / P.z, ry = rx * clamp(S.camH / (Math.hypot(el.e, el.n) + 0.3), 0.15, 1);
+    if (!proj(el.e, el.n, S.floor)) continue;
+    const rx = FOC * 0.3 * el.hh / P.z, ry = rx * clamp((pl.u - S.floor) / (Math.hypot(el.e - pl.e, el.n - pl.n) + 0.3), 0.15, 1);
     ctx.globalAlpha = 0.28 * Math.min(1, el.age * 2); ctx.fillStyle = '#000';
     ctx.beginPath(); ctx.ellipse(P.x, P.y, rx, ry, 0, 0, TAU); ctx.fill();
   }
@@ -530,7 +546,7 @@ function render() {
 
   // ельфи й кулі за глибиною
   items.length = 0;
-  for (const el of S.elves) if (proj(el.e, el.n, -S.camH)) items.push({ z: P.z, el, x: P.x, y: P.y });
+  for (const el of S.elves) if (proj(el.e, el.n, S.floor)) items.push({ z: P.z, el, x: P.x, y: P.y });
   for (const b of S.balls) if (proj(b.e, b.n, b.u)) items.push({ z: P.z, b, x: P.x, y: P.y });
   items.sort((a, b) => b.z - a.z);
   for (const it of items) {
@@ -560,7 +576,8 @@ function render() {
     else { ctx.globalAlpha = Math.min(1, k * 2); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(P.x, P.y, s, 0, TAU); ctx.fill(); }
   }
   ctx.globalAlpha = 1;
-
+}
+function drawOverlay() {
   // сніг із неба
   if (S.flakes.length) { ctx.fillStyle = 'rgba(255,255,255,.85)'; for (const f of S.flakes) { ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, TAU); ctx.fill(); } }
 
@@ -569,7 +586,7 @@ function render() {
     let L = 0, R = 0, Dn = 0;
     for (const el of S.elves) {
       if (el.state !== 'run') continue;
-      if (!proj(el.e, el.n, -S.camH + 0.5 * el.hh)) { (el.e * cam.rh[0] + el.n * cam.rh[1] >= 0) ? R++ : L++; continue; }
+      if (!proj(el.e, el.n, S.floor + 0.5 * el.hh)) { (el.e * cam.rh[0] + el.n * cam.rh[1] >= 0) ? R++ : L++; continue; }
       if (P.x < -10) L++; else if (P.x > W + 10) R++; else if (P.y > H + 10) Dn++;
     }
     ctx.font = '900 24px system-ui,sans-serif'; ctx.textBaseline = 'middle'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(10,25,60,.85)'; ctx.fillStyle = '#ffe58a';
@@ -604,6 +621,7 @@ function render() {
 let last = 0;
 function frame(ts) {
   requestAnimationFrame(frame);
+  if (S.xr) return;
   const dt = Math.min(0.05, (ts - last) / 1000 || 0.016); last = ts;
   if (S.started && !S.paused) update(dt); else S.time += S.started ? 0 : dt;
   render();
@@ -651,14 +669,29 @@ async function startCamera() {
   }
 }
 let calReset = false;
+function calLiveGyro() {
+  const dp = calDepth() / D; if (dp >= 8) S.camH = calHeight();
+  $('calVal').textContent = dp < 8 ? 'нахили телефон нижче' : calHeight().toFixed(1);
+}
+function calLiveXR() {
+  const hit = S.hit && S.time0 - S.hitT < 0.4 && S.hit.u < pl.u - 0.25;
+  const base = hit ? S.hit.u : pl.u - S.camH0;
+  S.floor = base - S.calAdj;
+  const h = pl.u - S.floor;
+  $('calVal').textContent = h.toFixed(1);
+  $('calMsg').textContent = !XR.hitSrc ? 'ARCore не знайшов підлогу — підбери висоту кнопками − / +'
+    : !hit ? 'Поводь телефоном і наведи на підлогу — зʼявиться кільце'
+    : (h < 0.5 || h > 2.0) ? 'Здається, це не підлога — наведи нижче' : 'Кільце на підлозі? Тоді торкнись ✔';
+}
 function calDepth() { return Math.asin(clamp(-cam.f[2], -1, 1)); }
 function calHeight() { return clamp(1.5 * Math.tan(calDepth()) + S.calAdj, 0.5, 1.8); }
 function beginCalib(reset) {
-  calReset = reset; S.calib = true; S.paused = true; S.calAdj = 0; S.camH0 = S.camH;
+  calReset = reset; S.calib = true; S.paused = true; S.calAdj = 0; S.camH0 = S.camH; S.floor0 = S.floor;
   $('calib').hidden = false; $('hud').hidden = true; $('btnThrow').hidden = true; $('hint').hidden = true;
 }
 function endCalib(apply) {
-  if (apply) { S.camH = Math.round(calHeight() * 10) / 10; hv(); } else S.camH = S.camH0;
+  if (S.xr) { if (apply) { S.camH = clamp(Math.round((pl.u - S.floor) * 10) / 10, 0.5, 1.8); hv(); } else S.floor = S.floor0; }
+  else if (apply) { S.camH = Math.round(calHeight() * 10) / 10; hv(); } else S.camH = S.camH0;
   S.calib = false; $('calib').hidden = true; $('hud').hidden = false; $('btnThrow').hidden = false;
   if (calReset) resetGame();
   S.paused = false; S.gridUntil = S.time + 3;
@@ -691,11 +724,203 @@ async function start(useCam) {
   setTimeout(hideHint, 9000);
 }
 
+
+/* ---------- WebXR (ARCore): справжня підлога, відстеження руху, глибина ---------- */
+const XR = { session: null, gl: null, glc: null, ref: null, viewer: null, hitSrc: null, depth: false, occ: true, last: 0, vp: null, depthInfo: null, L: null, T: {}, prog: null, buf: null };
+S.time0 = 0; S.hitT = -9; S.hit = null;
+const toENU = (x, y, z) => [x, -z, y];            // XR (y вгору, -z вперед) → ENU
+const toXR = (e, n, u) => [e, u, -n];
+function mmul(a, b) {
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let t = 0; for (let k = 0; k < 4; k++) t += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = t; }
+  return o;
+}
+const TW = 112, TH = 156, HPX = 140, COLS = 12, NF = 9;
+function buildAtlas() {
+  const c = document.createElement('canvas'), rows = Math.ceil(16 * NF / COLS);
+  c.width = COLS * TW; c.height = rows * TH;
+  const g = c.getContext('2d');
+  for (let kind = 0; kind < 2; kind++) for (let pal = 0; pal < 8; pal++) for (let f = 0; f < NF; f++) {
+    const idx = (kind * 8 + pal) * NF + f, col = idx % COLS, row = (idx / COLS) | 0;
+    const el = { kind, pal, phase: f < 8 ? f * TAU / 8 : 0, wob: 0, seed: 1.7, state: f < 8 ? 'run' : 'hit', t: 0 };
+    g.save(); g.translate(col * TW + TW / 2, row * TH + TH - 8); drawElf(g, el, HPX); g.restore();
+  }
+  return c;
+}
+function mkCanvas(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); return c; }
+function mkTex(gl, cvs, repeat) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cvs);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  const w = repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, w);
+  return t;
+}
+function glInit() {
+  const gl = XR.gl;
+  const vs = 'attribute vec2 aPos; uniform mat4 uVP; uniform vec3 uC,uR,uU; uniform vec2 uSize,uOff; uniform vec4 uUV; varying vec2 vUV;' +
+    'void main(){ vec2 p=(aPos-uOff)*uSize; gl_Position=uVP*vec4(uC+uR*p.x+uU*p.y,1.0); vUV=uUV.xy+vec2(aPos.x,1.0-aPos.y)*uUV.zw; }';
+  const fs = 'precision mediump float; uniform sampler2D uTex; uniform vec4 uTint; varying vec2 vUV; void main(){ gl_FragColor=texture2D(uTex,vUV)*uTint; }';
+  const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error('shader: ' + gl.getShaderInfoLog(o)); return o; };
+  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error('link: ' + gl.getProgramInfoLog(pr));
+  XR.prog = pr; XR.L = {};
+  for (const n of ['uVP', 'uC', 'uR', 'uU', 'uSize', 'uOff', 'uUV', 'uTex', 'uTint']) XR.L[n] = gl.getUniformLocation(pr, n);
+  XR.aPos = gl.getAttribLocation(pr, 'aPos');
+  XR.buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, XR.buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+  const atlas = buildAtlas(); XR.atlasW = atlas.width; XR.atlasH = atlas.height;
+  XR.T.atlas = mkTex(gl, atlas);
+  XR.T.dot = mkTex(gl, mkCanvas(64, 64, (g, w) => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.55, 'rgba(255,255,255,.9)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); }));
+  XR.T.sq = mkTex(gl, mkCanvas(16, 16, (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 16, 16); }));
+  XR.T.ball = mkTex(gl, mkCanvas(64, 64, (g) => { const r = g.createRadialGradient(24, 24, 4, 32, 32, 30); r.addColorStop(0, '#fff'); r.addColorStop(0.7, '#e4f3ff'); r.addColorStop(1, '#9ccfff'); g.fillStyle = r; g.beginPath(); g.arc(32, 32, 29, 0, TAU); g.fill(); g.strokeStyle = 'rgba(40,90,160,.6)'; g.lineWidth = 3; g.stroke(); }));
+  XR.T.ring = mkTex(gl, mkCanvas(128, 128, (g) => { g.strokeStyle = '#fff'; g.lineWidth = 8; g.beginPath(); g.arc(64, 64, 50, 0, TAU); g.stroke(); g.strokeStyle = '#ffe14d'; g.lineWidth = 5; g.setLineDash([14, 10]); g.beginPath(); g.arc(64, 64, 36, 0, TAU); g.stroke(); g.fillStyle = '#ffe14d'; g.beginPath(); g.arc(64, 64, 5, 0, TAU); g.fill(); }));
+  XR.T.grid = mkTex(gl, mkCanvas(256, 256, (g) => { g.strokeStyle = 'rgba(255,255,255,1)'; g.lineWidth = 6; g.strokeRect(0, 0, 256, 256); }), true);
+}
+function quad(tex, c, r, u, sw, sh, ox, oy, uv, tint) {
+  const gl = XR.gl, L = XR.L;
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.uniform3f(L.uC, c[0], c[1], c[2]); gl.uniform3f(L.uR, r[0], r[1], r[2]); gl.uniform3f(L.uU, u[0], u[1], u[2]);
+  gl.uniform2f(L.uSize, sw, sh); gl.uniform2f(L.uOff, ox, oy);
+  gl.uniform4f(L.uUV, uv[0], uv[1], uv[2], uv[3]); gl.uniform4f(L.uTint, tint[0], tint[1], tint[2], tint[3]);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+const FULL = [0, 0, 1, 1], FLAT_R = [1, 0, 0], FLAT_U = [0, 0, -1], hexRGB = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+// чи затулений предмет у точці pt (XR-координати) реальними меблями за картою глибини
+function occludedAt(pt) {
+  if (!XR.depthInfo || !XR.vp) return false;
+  const m = XR.vp, x = pt[0], y = pt[1], z = pt[2];
+  const cx = m[0] * x + m[4] * y + m[8] * z + m[12], cy = m[1] * x + m[5] * y + m[9] * z + m[13], cw = m[3] * x + m[7] * y + m[11] * z + m[15];
+  if (cw < 0.1) return false;
+  const nx = cx / cw, ny = cy / cw; if (Math.abs(nx) > 1 || Math.abs(ny) > 1) return false;
+  let d; try { d = XR.depthInfo.getDepthInMeters(nx * 0.5 + 0.5, 0.5 - ny * 0.5); } catch (e) { return false; }
+  return d > 0 && d + 0.3 < cw;
+}
+function drawGL(view, pose) {
+  const gl = XR.gl, layer = XR.session.renderState.baseLayer, m = pose.transform.matrix;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
+  const vp = layer.getViewport(view); gl.viewport(vp.x, vp.y, vp.width, vp.height);
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.useProgram(XR.prog); gl.bindBuffer(gl.ARRAY_BUFFER, XR.buf); gl.enableVertexAttribArray(XR.aPos); gl.vertexAttribPointer(XR.aPos, 2, gl.FLOAT, false, 0, 0);
+  gl.uniformMatrix4fv(XR.L.uVP, false, XR.vp); gl.uniform1i(XR.L.uTex, 0); gl.activeTexture(gl.TEXTURE0);
+  const camR = [m[0], m[1], m[2]], camU = [m[4], m[5], m[6]], cp = [m[12], m[13], m[14]], fy = S.floor;
+  const showGrid = S.calib || S.time < S.gridUntil || !$('settings').hidden;
+  if (showGrid) quad(XR.T.grid, toXR(Math.round(pl.e), Math.round(pl.n), fy + 0.003), FLAT_R, FLAT_U, 16, 16, 0.5, 0.5, [0, 0, 16, 16], [0.3, 0.9, 1, 0.8].map((v, i) => i < 3 ? v * 0.8 : 0.8));
+  if (S.calib && S.hit && S.time0 - S.hitT < 0.4) quad(XR.T.ring, toXR(S.hit.e, S.hit.n, S.hit.u + 0.004), FLAT_R, FLAT_U, 0.4, 0.4, 0.5, 0.5, FULL, [1, 1, 1, 1]);
+  for (const sp of S.splats) { const a = Math.max(0, 1 - sp.t / 3) * 0.8; quad(XR.T.dot, toXR(sp.e, sp.n, fy + 0.005), FLAT_R, FLAT_U, 0.36, 0.36, 0.5, 0.5, FULL, [a, a, a, a]); }
+  for (const el of S.elves) { const a = 0.32 * Math.min(1, el.age * 2) * (el.vis === undefined ? 1 : el.vis); quad(XR.T.dot, toXR(el.e, el.n, fy + 0.006), FLAT_R, FLAT_U, 0.6 * el.hh * 1.2, 0.5 * el.hh * 1.2, 0.5, 0.5, FULL, [0, 0, 0, a]); }
+  // ельфи й кулі, від далеких до близьких
+  const items = [];
+  for (const el of S.elves) { const p = toXR(el.e, el.n, fy); items.push({ d: Math.hypot(p[0] - cp[0], p[1] - cp[1], p[2] - cp[2]), el, p }); }
+  for (const b of S.balls) { const p = toXR(b.e, b.n, b.u); items.push({ d: Math.hypot(p[0] - cp[0], p[1] - cp[1], p[2] - cp[2]), b, p }); }
+  items.sort((a, b) => b.d - a.d);
+  const dt = XR.dt || 0.016;
+  for (const it of items) {
+    if (it.el) {
+      const el = it.el, p = it.p;
+      let vis = 1;
+      if (XR.occ && XR.depthInfo) {
+        const pts = [[p[0], p[1] + 0.05, p[2]], [p[0], p[1] + 0.5 * el.hh, p[2]], [p[0], p[1] + 0.9 * el.hh, p[2]]];
+        const oc = pts.filter(occludedAt).length; vis = oc >= 2 ? 0 : 1;
+      }
+      el.vis = (el.vis === undefined ? vis : el.vis) + (vis - (el.vis === undefined ? vis : el.vis)) * Math.min(1, dt * 10);
+      let jump = 0; if (el.state === 'hit') { const k = Math.min(1, el.t / 0.6); jump = Math.sin(Math.PI * k) * 0.3; }
+      const a = Math.min(1, el.age * 2) * (el.state === 'hit' ? Math.max(0, 1 - Math.max(0, el.t - 0.35) / 0.25) : 1) * el.vis;
+      if (a < 0.02) continue;
+      const fr = el.state === 'hit' ? 8 : ((((el.phase % TAU) + TAU) % TAU) / TAU * 8) | 0, idx = (el.kind * 8 + el.pal) * NF + fr, col = idx % COLS, row = (idx / COLS) | 0;
+      const dx = cp[0] - p[0], dz = cp[2] - p[2], l = Math.hypot(dx, dz) || 1, right = [dz / l, 0, -dx / l];
+      quad(XR.T.atlas, [p[0], p[1] + jump * el.hh, p[2]], right, [0, 1, 0], TW / HPX * el.hh, TH / HPX * el.hh, 0.5, 8 / TH,
+        [col * TW / XR.atlasW, row * TH / XR.atlasH, TW / XR.atlasW, TH / XR.atlasH], [a, a, a, a]);
+    } else quad(XR.T.ball, it.p, camR, camU, 0.22, 0.22, 0.5, 0.5, FULL, [1, 1, 1, 1]);
+  }
+  for (const q of S.parts) {
+    const k = q.life / q.max, p = toXR(q.e, q.n, q.u);
+    if (q.kind === 'confetti') {
+      const a = Math.min(1, k * 2), c = hexRGB(q.col), cs_ = Math.cos(q.rot), sn = Math.sin(q.rot);
+      const r = [camR[0] * cs_ + camU[0] * sn, camR[1] * cs_ + camU[1] * sn, camR[2] * cs_ + camU[2] * sn], u = [-camR[0] * sn + camU[0] * cs_, -camR[1] * sn + camU[1] * cs_, -camR[2] * sn + camU[2] * cs_];
+      quad(XR.T.sq, p, r, u, q.size * 2, q.size, 0.5, 0.5, FULL, [c[0] * a, c[1] * a, c[2] * a, a]);
+    } else if (q.kind === 'puff') { const a = k * 0.5, sz = 2 * q.size * (2 - k); quad(XR.T.dot, p, camR, camU, sz, sz, 0.5, 0.5, FULL, [a, a, a, a]); }
+    else { const a = Math.min(1, k * 2), sz = 2 * q.size; quad(XR.T.dot, p, camR, camU, sz, sz, 0.5, 0.5, FULL, [a, a, a, a]); }
+  }
+}
+function onXRFrame(t, frame) {
+  const session = frame.session; session.requestAnimationFrame(onXRFrame);
+  const dt = clamp((t - XR.last) / 1000 || 0.016, 0, 0.05); XR.last = t; XR.dt = dt;
+  const pose = frame.getViewerPose(XR.ref); if (!pose || !pose.views.length) return;
+  const view = pose.views[0], m = pose.transform.matrix, pp = toENU(m[12], m[13], m[14]);
+  pl.e = pp[0]; pl.n = pp[1]; pl.u = pp[2];
+  setAxes(toENU(m[0], m[1], m[2]), toENU(m[4], m[5], m[6]), toENU(-m[8], -m[9], -m[10]));
+  FOC = (H / 2) * view.projectionMatrix[5];
+  S.time0 += dt;
+  if (XR.hitSrc) {
+    try {
+      const rs = frame.getHitTestResults(XR.hitSrc);
+      if (rs.length) { const hp = rs[0].getPose(XR.ref); if (hp) { const q = hp.transform.position, e = toENU(q.x, q.y, q.z); S.hit = { e: e[0], n: e[1], u: e[2] }; S.hitT = S.time0; } }
+    } catch (e) {}
+  }
+  XR.vp = mmul(view.projectionMatrix, view.transform.inverse.matrix);
+  XR.depthInfo = null;
+  if (XR.depth) { try { XR.depthInfo = frame.getDepthInformation(view); } catch (e) { XR.depthInfo = null; } }
+  if (S.calib) calLiveXR();
+  if (!S.paused) update(dt);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H); ctx.globalAlpha = 1;
+  drawOverlay();
+  try { drawGL(view, pose); } catch (e) { XR.err = String(e); }
+}
+async function startXR() {
+  initAudio();
+  $('status').textContent = 'Запускаю AR…';
+  try {
+    XR.glc = document.createElement('canvas');
+    if (window.__XR_DEBUG) { XR.glc.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:0'; XR.glc.width = cv.width; XR.glc.height = cv.height; document.body.insertBefore(XR.glc, document.body.firstChild); }
+    XR.gl = XR.glc.getContext('webgl', { xrCompatible: true, alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true });
+    if (!XR.gl) throw new Error('WebGL недоступний');
+    const session = await navigator.xr.requestSession('immersive-ar', {
+      requiredFeatures: ['local'], optionalFeatures: ['hit-test', 'dom-overlay', 'depth-sensing'],
+      domOverlay: { root: $('ui') },
+      depthSensing: { usagePreference: ['cpu-optimized'], dataFormatPreference: ['luminance-alpha', 'float32'] }
+    });
+    glInit();
+    XR.session = session;
+    session.addEventListener('end', () => location.reload());
+    session.updateRenderState({ baseLayer: new XRWebGLLayer(session, XR.gl) });
+    XR.ref = await session.requestReferenceSpace('local');
+    XR.viewer = await session.requestReferenceSpace('viewer');
+    try { XR.hitSrc = await session.requestHitTestSource({ space: XR.viewer }); } catch (e) { XR.hitSrc = null; }
+    const feats = session.enabledFeatures ? Array.from(session.enabledFeatures) : null;
+    XR.depth = feats ? feats.includes('depth-sensing') : true;
+    $('occRow').hidden = !XR.depth;
+  } catch (e) {
+    const n = e && e.name;
+    $('status').textContent = n === 'NotSupportedError' ? '📱 AR не підтримується цим пристроєм/браузером (потрібні Chrome і ARCore).'
+      : n === 'SecurityError' || n === 'NotAllowedError' ? '📱 Доступ до AR/камери заборонено. Дозволь камеру в налаштуваннях сайту й спробуй ще раз.'
+      : '📱 Не вдалося запустити AR: ' + (e && e.message || n || 'помилка');
+    return;
+  }
+  S.xr = true; S.camOn = false; video.style.display = 'none';
+  S.flakes = []; for (let i = 0; i < 40; i++) S.flakes.push({ x: rnd(0, W), y: rnd(0, H), r: rnd(1.2, 3.2), vy: rnd(25, 70), sw: rnd(0.8, 2), ph: rnd(0, TAU) });
+  $('start').hidden = true; $('hud').hidden = false; $('btnThrow').hidden = false; $('hint').hidden = false;
+  S.started = true; S.paused = false;
+  beginCalib(true);
+  XR.session.requestAnimationFrame(onXRFrame);
+  setTimeout(hideHint, 12000);
+}
+$('btnXR').addEventListener('click', startXR);
+$('occBtn').addEventListener('click', () => { XR.occ = !XR.occ; $('occBtn').textContent = XR.occ ? 'Так' : 'Ні'; $('occBtn').classList.toggle('on', XR.occ); });
+try {
+  if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-ar').then(ok => {
+    if (!ok) return;
+    $('btnXR').hidden = false; $('btnStart').classList.add('alt'); $('btnStart').textContent = 'Режим камери (гіроскоп, без ARCore)'; $('btnDemo').classList.add('gray'); $('btnDemo').classList.remove('alt');
+  }).catch(() => {});
+} catch (e) {}
+
 /* ---------- ввід ---------- */
 let drag = null;
 cv.addEventListener('pointerdown', e => {
   if (!S.started || S.paused) return;
-  if (sensor.has) { throwBall(e.clientX, e.clientY); return; }
+  if (sensor.has || S.xr) { throwBall(e.clientX, e.clientY); return; }
   drag = { x: e.clientX, y: e.clientY, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch (er) {}
 });
 cv.addEventListener('pointermove', e => {
@@ -712,7 +937,7 @@ $('btnDemo').addEventListener('click', () => start(false));
 
 function openSettings(open) { $('settings').hidden = !open; S.paused = open || !S.started || S.calib; }
 $('btnSettings').addEventListener('click', () => openSettings(true));
-$('calOk').addEventListener('click', () => { if (calDepth() / D >= 8) endCalib(true); });
+$('calOk').addEventListener('click', () => { if (S.xr || calDepth() / D >= 8) endCalib(true); });
 $('cMinus').addEventListener('click', () => { S.calAdj = Math.round((S.calAdj - 0.1) * 10) / 10; });
 $('cPlus').addEventListener('click', () => { S.calAdj = Math.round((S.calAdj + 0.1) * 10) / 10; });
 $('btnCalHud').addEventListener('click', () => beginCalib(false));
@@ -732,13 +957,13 @@ $('spdSeg').addEventListener('click', e => {
   [...$('spdSeg').children].forEach(x => x.classList.toggle('on', x === b));
 });
 $('sndBtn').addEventListener('click', () => { S.sound = !S.sound; $('sndBtn').textContent = S.sound ? '🔊' : '🔇'; $('sndBtn').classList.toggle('on', S.sound); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && S.started && $('settings').hidden) openSettings(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !S.xr && S.started && $('settings').hidden) openSettings(true); });
 if (S.best) { $('bestLine').hidden = false; $('bestLine').textContent = '🏆 Рекорд: ' + S.best; }
 hv();
 { const why = camBlockReason(); if (why) { $('status').textContent = '📷 ' + why; } }
 
 // невеликий API для автотестів
-window.__elves = { S, cam, sensor, throwBall, update, render, spawnElf, proj, setSize: resize };
+window.__elves = { S, cam, sensor, XR, pl, throwBall, update, render, spawnElf, proj, setSize: resize };
 requestAnimationFrame(frame);
 })();
 </script>
