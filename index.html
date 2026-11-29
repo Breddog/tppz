@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b1a33">
-<title>Новорічні ельфи — сніжки в AR</title>
+<title>Ельфи на літачках — сніжки в AR</title>
 <style>
 :root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -12,6 +12,7 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#0b1a33;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 #video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;display:none;background:#000}
 #ui{position:fixed;inset:0}
+#btnCalHud,#btnCal{display:none!important}
 #cv{position:fixed;inset:0;width:100%;height:100%;display:block}
 .hud{position:fixed;left:0;right:0;top:0;padding:calc(10px + var(--sat)) calc(12px + var(--sar)) 0 calc(12px + var(--sal));display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
 .col{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
@@ -74,7 +75,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1a33;color:#fff;fon
 <div id="settings" class="overlay" hidden>
   <div class="card">
     <h1>⚙️ Налаштування</h1>
-    <div class="row"><div>Висота телефона над підлогою<div class="sub">Підбери так, щоб сітка лежала на підлозі</div></div>
+    <div class="row" style="display:none"><div>Висота телефона над підлогою<div class="sub">Підбери так, щоб сітка лежала на підлозі</div></div>
       <div class="step"><button id="hMinus">−</button><b id="hVal">1.1 м</b><button id="hPlus">+</button></div></div>
     <div class="row"><div>Швидкість ельфів</div>
       <div class="seg" id="spdSeg"><button data-s="0.7">Тихо</button><button data-s="1" class="on">Звичайно</button><button data-s="1.4">Швидко</button></div></div>
@@ -91,12 +92,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1a33;color:#fff;fon
 
 <div id="start" class="overlay">
   <div class="card">
-    <h1>🎄 Новорічні ельфи</h1>
-    <p>Ходи по кімнаті й дивись на екран: по підлозі до тебе біжать ельфи та гноми!</p>
+    <h1>🎄 Ельфи на літачках</h1>
+    <p>Дивись на екран: ельфи та гноми на літачках літають по всій кімнаті — зверху, знизу, з усіх боків!</p>
     <ul>
       <li>❄️ Торкнись екрана — летить сніжка</li>
-      <li>🎯 Влучив — ельфів стає <b>більше й більше</b></li>
-      <li>↩️ Озирайся: стрілки покажуть, де вони</li>
+      <li>🎯 Влучив — літачків стає <b>більше й більше</b></li>
+      <li>↩️ Озирайся й дивись вгору: стрілки ◀ ▶ ▲ ▼ покажуть, де вони</li>
     </ul>
     <button class="big" id="btnXR" hidden>📱 AR з ARCore — рекомендовано</button>
     <button class="big" id="btnStart">▶ Грати з камерою</button>
@@ -232,6 +233,12 @@ const sfx = {
 const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
 
 /* ---------- ельфи ---------- */
+function newWaypoint(el, far) {
+  const swoop = !far && Math.random() < 0.22;
+  const az = Math.random() < 0.4 ? cam.head + rnd(-0.9, 0.9) : rnd(-Math.PI, Math.PI);
+  const r = swoop ? rnd(1.7, 2.8) : far ? rnd(S.dist * 0.5, S.dist * 0.9) : rnd(2.2, Math.max(3.2, S.dist * 0.9));
+  el.wp = { e: pl.e + Math.sin(az) * r, n: pl.n + Math.cos(az) * r, u: pl.u + rnd(-0.7, 1.8) };   // по всьому простору: низько, високо, з усіх боків
+}
 function spawnElf(initial) {
   if (S.elves.length >= MAXE) return;
   const gn = Math.random() < 0.38;
@@ -239,13 +246,26 @@ function spawnElf(initial) {
   const ang = cam.head + (frontal ? rnd(-0.9, 0.9) : rnd(-Math.PI, Math.PI));
   const dist = S.dist * rnd(1, 1.3) + (initial ? rnd(0, 1) : 0);
   const sc = rnd(0.9, 1.15);
-  S.elves.push({
-    id: S.id++, e: pl.e + Math.sin(ang) * dist, n: pl.n + Math.cos(ang) * dist,
-    speed: rnd(0.5, 0.75), phase: rnd(0, TAU), wob: rnd(0, TAU), wobAmp: rnd(0.2, 0.7),
-    kind: gn ? 1 : 0, pal: (Math.random() * PALS.length) | 0, scale: sc, hh: (gn ? 0.55 : 0.65) * sc,
-    state: 'run', t: 0, age: 0, puff: rnd(0, 0.2), seed: Math.random() * 1000
-  });
+  const el = {
+    id: S.id++, e: pl.e + Math.sin(ang) * dist, n: pl.n + Math.cos(ang) * dist, u: pl.u + rnd(-0.5, 1.6), ve: 0, vn: 0, vu: 0,
+    speed: rnd(0.8, 1.2), phase: rnd(0, TAU), wob: rnd(0, TAU),
+    kind: gn ? 1 : 0, pal: (Math.random() * PALS.length) | 0, scale: sc, hh: (gn ? 0.52 : 0.56) * sc,
+    state: 'run', t: 0, age: 0, puff: rnd(0, 0.2), seed: Math.random() * 1000,
+    flip: false, tilt: 0, sx: 1, spin: 0, spinDir: 1, fall: 0, passCd: 2, wp: null
+  };
+  newWaypoint(el, false);
+  S.elves.push(el);
 }
+function planeView(el) {
+  const sp = Math.hypot(el.ve, el.vn, el.vu) || 1;
+  const lat = (el.ve * cam.r[0] + el.vn * cam.r[1] + el.vu * cam.r[2]) / sp;
+  if (lat > 0.12) el.flip = false; else if (lat < -0.12) el.flip = true;
+  el.tilt = clamp(Math.atan2(el.vu, Math.hypot(el.ve, el.vn) || 0.01), -0.6, 0.6);
+  const dx = el.e - pl.e, dy = el.n - pl.n, dz = el.u - pl.u, dl = Math.hypot(dx, dy, dz) || 1;
+  const fr = Math.abs((el.ve * dx + el.vn * dy + el.vu * dz) / (sp * dl));
+  el.sx = 1 - 0.45 * fr * fr;                       // політ «на нас» — літачок звужується
+}
+function planeAlpha(el) { return Math.min(1, el.age * 2) * (el.state === 'hit' ? Math.max(0, 1 - Math.max(0, el.t - 0.6) / 0.3) : 1); }
 // швидкість і кількість ельфів ростуть із рівнем (рівень = кожні 10 влучань)
 function elfSpeedMul() { return S.spd * Math.min(2.2, 1 + 0.18 * (S.level - 1)); }
 function targetElves() { return Math.min(MAXE, 1 + S.level + (S.hits % 10 >= 5 ? 1 : 0)); }
@@ -273,8 +293,8 @@ function pickTarget(sx, sy) {
   let best = null, bd = 1e9;
   for (const el of S.elves) {
     if (el.state !== 'run') continue;
-    if (!proj(el.e, el.n, S.floor + 0.5 * el.hh)) continue;
-    const rad = Math.max(60, FOC * el.hh * 0.9 / P.z);
+    if (!proj(el.e, el.n, el.u)) continue;
+    const rad = Math.max(60, FOC * el.hh * 0.8 / P.z);
     const d = Math.hypot(P.x - sx, P.y - sy);
     if (d < rad && d < bd) { bd = d; best = el; }
   }
@@ -286,15 +306,13 @@ function throwBall(sx, sy) {
   const o = [pl.e + cam.r[0] * 0.14 - cam.u[0] * 0.2, pl.n + cam.r[1] * 0.14 - cam.u[1] * 0.2, pl.u + cam.r[2] * 0.14 - cam.u[2] * 0.2];
   const tg = pickTarget(sx, sy);
   let d;
-  if (tg) {                                  // допомога прицілу: для малюків
-    const dx0 = pl.e - tg.e, dy0 = pl.n - tg.n, dd = Math.hypot(dx0, dy0) || 1, vx = dx0 / dd * tg.speed * elfSpeedMul(), vy = dy0 / dd * tg.speed * elfSpeedMul();
-    const tu = S.floor + 0.5 * tg.hh;
-    let t = 0.5, px = tg.e, py = tg.n;
+  if (tg) {                                  // допомога прицілу: упередження по швидкості літачка
+    let t = 0.5, px = tg.e, py = tg.n, pu = tg.u;
     for (let i = 0; i < 3; i++) {
-      px = tg.e + vx * t; py = tg.n + vy * t;
-      t = Math.hypot(px - o[0], py - o[1], tu - o[2]) / BALL_V;
+      px = tg.e + tg.ve * t; py = tg.n + tg.vn * t; pu = tg.u + tg.vu * t;
+      t = Math.hypot(px - o[0], py - o[1], pu - o[2]) / BALL_V;
     }
-    d = [px - o[0], py - o[1], tu + 0.5 * G * t * t - o[2]];
+    d = [px - o[0], py - o[1], pu + 0.5 * G * t * t - o[2]];
   } else {
     const a = (sx - W / 2) / FOC, b = -(sy - H / 2) / FOC;
     d = [cam.f[0] + a * cam.r[0] + b * cam.u[0], cam.f[1] + a * cam.r[1] + b * cam.u[1], cam.f[2] + a * cam.r[2] + b * cam.u[2]];
@@ -306,25 +324,23 @@ function throwBall(sx, sy) {
 function hideHint() { if (!S.hintOff) { S.hintOff = true; $('hint').style.opacity = 0; } }
 
 function onHit(el, bx, by, bu) {
-  el.state = 'hit'; el.t = 0;
+  el.state = 'hit'; el.t = 0; el.fall = 0; el.spinDir = Math.random() < 0.5 ? -1 : 1;
   S.hits++;
   burst(bx, by, bu, 'snow', 14, true);
-  burst(el.e, el.n, S.floor + 0.5 * el.hh, 'confetti', 18);
-  if (proj(el.e, el.n, S.floor + el.hh + 0.1)) text(P.x, P.y, pick(['Ура!', 'Бах!', 'Влучив!', 'Супер!', 'Ха-ха!', 'Є!', 'Класно!']), pick(['#fff6a8', '#9ff0ff', '#ffb3d9', '#c8ffb0']), 34);
+  burst(el.e, el.n, el.u, 'confetti', 18);
+  if (proj(el.e, el.n, el.u + 0.4)) text(P.x, P.y, pick(['Ура!', 'Бах!', 'Влучив!', 'Супер!', 'Ха-ха!', 'Є!', 'Класно!']), pick(['#fff6a8', '#9ff0ff', '#ffb3d9', '#c8ffb0']), 34);
   sfx.hit(); buzz(25);
   if (S.hits % 10 === 0) {
     S.level++; sfx.level();
-    banner('🎉 Рівень ' + S.level + '!\nЕльфів більше, і вони швидші!', 2400);
+    banner('🎉 Рівень ' + S.level + '!\nЛітачків більше, і вони швидші!', 2400);
     for (let i = 0; i < 4; i++) burst(pl.e + rnd(-2, 2), pl.n + rnd(2, 5), pl.u + rnd(-0.5, 1.5), 'confetti', 20);
   }
   if (S.hits > S.best) { S.best = S.hits; try { localStorage.setItem('elfBest', S.best); } catch (e) {} }
   updHud();
 }
-function tickle(el) {
-  burst(el.e, el.n, S.floor + 0.5 * el.hh, 'confetti', 14);
-  text(W / 2, H * 0.62, 'Хі-хі! 🎁', '#ffe58a', 38);
-  sfx.tickle(); buzz(40);
-  el.dead = true;
+function whoosh(el) {
+  text(W / 2, H * 0.3, 'Вжжж! ✈️', '#ffe58a', 34);
+  sfx.tickle(); buzz(30);
 }
 function updHud() {
   $('hudScore').textContent = '⛄ ' + S.hits;
@@ -341,19 +357,31 @@ function update(dt) {
   for (const el of S.elves) {
     el.age += dt; el.t += dt;
     if (el.state === 'run') {
-      const ex = pl.e - el.e, en = pl.n - el.n, d = Math.hypot(ex, en) || 0.01, ux = ex / d, un = en / d;
-      const wob = Math.sin(S.time * 1.6 + el.wob) * el.wobAmp * Math.min(1, d / 3);
-      el.e += (ux * el.speed * sm - un * wob) * dt; el.n += (un * el.speed * sm + ux * wob) * dt;
-      el.phase += dt * (6 + el.speed * sm * 3.5);
+      let dx = el.wp.e - el.e, dy = el.wp.n - el.n, dz = el.wp.u - el.u, dl = Math.hypot(dx, dy, dz) || 1;
+      if (dl < 0.9 || Math.hypot(el.e - pl.e, el.n - pl.n) > S.dist * 1.7) { newWaypoint(el, false); dx = el.wp.e - el.e; dy = el.wp.n - el.n; dz = el.wp.u - el.u; dl = Math.hypot(dx, dy, dz) || 1; }
+      const vl = Math.hypot(el.ve, el.vn, el.vu);
+      let cx = vl > 0.01 ? el.ve / vl : dx / dl, cy = vl > 0.01 ? el.vn / vl : dy / dl, cz = vl > 0.01 ? el.vu / vl : dz / dl;
+      const k = Math.min(1, 1.5 * dt);
+      cx = cx * (1 - k) + dx / dl * k; cy = cy * (1 - k) + dy / dl * k; cz = cz * (1 - k) + dz / dl * k;
+      const cl = Math.hypot(cx, cy, cz) || 1, sp = el.speed * sm * (1 + 0.15 * Math.sin(S.time * 2 + el.wob));
+      el.ve = cx / cl * sp; el.vn = cy / cl * sp; el.vu = cz / cl * sp;
+      el.e += el.ve * dt; el.n += el.vn * dt; el.u += el.vu * dt;
+      el.phase += dt * 9;
+      el.passCd -= dt;
+      if (el.passCd <= 0 && Math.hypot(el.e - pl.e, el.n - pl.n, el.u - pl.u) < 1.1) { whoosh(el); el.passCd = 3; newWaypoint(el, true); }
       el.puff -= dt;
-      if (el.puff <= 0) { el.puff = 0.22; if (S.parts.length < 500) S.parts.push({ e: el.e, n: el.n, u: S.floor + 0.04, ve: 0, vn: 0, vu: 0.25, life: 0.55, max: 0.55, size: 0.04, col: '#fff', kind: 'puff', rot: 0, vr: 0 }); }
-      if (d < 0.6) tickle(el);
-    } else if (el.state === 'hit' && el.t > 0.6) el.dead = true;
+      if (el.puff <= 0) { el.puff = 0.18; if (S.parts.length < 500) S.parts.push({ e: el.e - el.ve * 0.35, n: el.n - el.vn * 0.35, u: el.u - el.vu * 0.35, ve: 0, vn: 0, vu: 0.1, life: 0.6, max: 0.6, size: 0.05, col: '#fff', kind: 'puff', rot: 0, vr: 0 }); }
+    } else if (el.state === 'hit') {                      // падає, обертаючись, і сміється
+      el.fall += 7 * dt; el.u -= el.fall * dt; el.e += el.ve * 0.3 * dt; el.n += el.vn * 0.3 * dt; el.spin += 9 * dt * el.spinDir;
+      el.puff -= dt;
+      if (el.puff <= 0) { el.puff = 0.07; if (S.parts.length < 500) S.parts.push({ e: el.e, n: el.n, u: el.u, ve: rnd(-.3, .3), vn: rnd(-.3, .3), vu: 0.2, life: 0.5, max: 0.5, size: 0.07, col: '#fff', kind: 'puff', rot: 0, vr: 0 }); }
+      if (el.t > 0.9) el.dead = true;
+    }
   }
-  // щоб не злипались
+  // щоб не злипались (у 3D)
   for (let i = 0; i < S.elves.length; i++) for (let j = i + 1; j < S.elves.length; j++) {
-    const a = S.elves[i], b = S.elves[j], dx = b.e - a.e, dy = b.n - a.n, dd = Math.hypot(dx, dy);
-    if (dd < 0.35 && dd > 0.001) { const k = (0.35 - dd) * 0.5 * Math.min(1, dt * 8) / dd; a.e -= dx * k; a.n -= dy * k; b.e += dx * k; b.n += dy * k; }
+    const a = S.elves[i], b = S.elves[j], dx = b.e - a.e, dy = b.n - a.n, dz = b.u - a.u, dd = Math.hypot(dx, dy, dz);
+    if (dd < 0.7 && dd > 0.001) { const k = (0.7 - dd) * 0.5 * Math.min(1, dt * 6) / dd; a.e -= dx * k; a.n -= dy * k; a.u -= dz * k; b.e += dx * k; b.n += dy * k; b.u += dz * k; }
   }
   S.elves = S.elves.filter(e => !e.dead);
   S.spawnT -= dt;
@@ -363,10 +391,9 @@ function update(dt) {
     b.age += dt; b.vu -= G * dt; b.e += b.ve * dt; b.n += b.vn * dt; b.u += b.vu * dt;
     for (const el of S.elves) {
       if (el.state !== 'run') continue;
-      const cx = el.e, cy = el.n, cz = S.floor + 0.5 * el.hh;
-      if (Math.hypot(b.e - cx, b.n - cy, b.u - cz) < 0.5 * el.hh + 0.12) { onHit(el, b.e, b.n, b.u); b.dead = true; break; }
+      if (Math.hypot(b.e - el.e, b.n - el.n, b.u - el.u) < 0.5 * el.hh + 0.12) { onHit(el, b.e, b.n, b.u); b.dead = true; break; }
     }
-    if (!b.dead && b.u < S.floor + 0.06) { b.dead = true; burst(b.e, b.n, S.floor + 0.05, 'snow', 5, true); S.splats.push({ e: b.e, n: b.n, t: 0 }); sfx.miss(); }
+    if (!b.dead && (b.u < pl.u - 4 || b.age > 3)) { b.dead = true; sfx.miss(); }
     if (b.age > 3.5 || Math.hypot(b.e - pl.e, b.n - pl.n) > 30) b.dead = true;
   }
   S.balls = S.balls.filter(b => !b.dead);
@@ -375,7 +402,7 @@ function update(dt) {
     p.life -= dt;
     if (p.kind !== 'puff') p.vu -= 6 * dt;
     p.e += p.ve * dt; p.n += p.vn * dt; p.u += p.vu * dt; p.rot += p.vr * dt;
-    if (p.u < S.floor + 0.02 && p.kind !== 'puff') { p.u = S.floor + 0.02; p.vu = 0; p.ve *= 0.8; p.vn *= 0.8; }
+    if (p.u < pl.u - 4) p.life = 0;
   }
   S.parts = S.parts.filter(p => p.life > 0);
   for (const s of S.splats) s.t += dt; S.splats = S.splats.filter(s => s.t < 3);
@@ -514,6 +541,62 @@ function drawElf(c, el, hpx) {
   c.restore();
 }
 
+/* ---------- літачок з ельфом (вид збоку, носом праворуч) ---------- */
+function poly(c, pts) { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.closePath(); }
+function drawPlane(c, el, hpx) {
+  const hit = el.state === 'hit', pal = PALS[el.pal], T = pal[0], HC = pal[1], A = pal[2], ph = el.phase, OUT = 'rgba(25,15,50,.78)';
+  c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
+  // дальнє крило, хвіст
+  c.save(); c.scale(hpx, hpx); c.lineWidth = 0.014; c.strokeStyle = OUT;
+  poly(c, [[-0.1, -0.03], [0.2, -0.03], [0.34, -0.22], [0.1, -0.22]]); c.fillStyle = HC; c.fill(); c.fillStyle = 'rgba(0,0,0,.28)'; c.fill(); c.stroke();
+  poly(c, [[-0.5, -0.05], [-0.6, -0.3], [-0.42, -0.25], [-0.28, -0.1]]); c.fillStyle = HC; c.fill(); c.stroke();
+  poly(c, [[-0.58, -0.27], [-0.6, -0.3], [-0.52, -0.285]]); c.fillStyle = A; c.fill();
+  poly(c, [[-0.5, 0.0], [-0.64, 0.05], [-0.44, 0.09]]); c.fillStyle = HC; c.fill(); c.stroke();
+  c.restore();
+  // пілот-ельф
+  c.save(); c.translate(0.02 * hpx, 0.12 * hpx); drawElf(c, el, hpx * 0.62); c.restore();
+  c.save(); c.scale(hpx, hpx); c.lineWidth = 0.014; c.strokeStyle = OUT;
+  // шарф, що майорить
+  for (const pass of [0, 1]) {
+    let px = -0.02, py = -0.2;
+    for (let i = 1; i <= 9; i++) {
+      const t = i / 9, x = -0.02 - 0.5 * t, y = -0.2 + 0.045 * Math.sin(ph + t * 6) * t * 2.2 + 0.03 * t;
+      c.strokeStyle = pass === 0 ? OUT : (i % 2 ? '#e8262d' : '#ffffff'); c.lineWidth = pass === 0 ? 0.075 * (1 - 0.35 * t) : 0.052 * (1 - 0.35 * t);
+      c.beginPath(); c.moveTo(px, py); c.lineTo(x, y); c.stroke(); px = x; py = y;
+    }
+  }
+  c.strokeStyle = OUT; c.lineWidth = 0.014;
+  // шасі
+  c.beginPath(); c.moveTo(0.1, 0.14); c.lineTo(0.15, 0.27); c.strokeStyle = OUT; c.lineWidth = 0.03; c.stroke();
+  c.fillStyle = '#2b2236'; c.beginPath(); c.arc(0.16, 0.29, 0.05, 0, TAU); c.fill(); c.fillStyle = '#ddd'; c.beginPath(); c.arc(0.16, 0.29, 0.02, 0, TAU); c.fill();
+  // фюзеляж
+  const body = new Path2D();
+  body.moveTo(-0.58, -0.04); body.quadraticCurveTo(-0.3, -0.12, -0.05, -0.11); body.lineTo(0.2, -0.11); body.quadraticCurveTo(0.44, -0.1, 0.5, 0.02);
+  body.quadraticCurveTo(0.52, 0.13, 0.38, 0.16); body.lineTo(-0.1, 0.17); body.quadraticCurveTo(-0.44, 0.13, -0.58, 0.02); body.closePath();
+  c.fillStyle = T; c.fill(body); c.save(); c.clip(body); c.fillStyle = A; c.fillRect(-0.7, 0.03, 1.3, 0.04);
+  c.fillStyle = 'rgba(255,255,255,.28)'; c.fillRect(-0.7, -0.1, 1.3, 0.035); c.restore();
+  c.strokeStyle = OUT; c.lineWidth = 0.016; c.stroke(body);
+  c.fillStyle = '#fff'; c.beginPath(); c.ellipse(0.02, -0.108, 0.19, 0.03, 0, 0, TAU); c.fill(); c.lineWidth = 0.012; c.stroke();
+  c.fillStyle = A; c.beginPath(); c.arc(-0.3, 0.05, 0.035, 0, TAU); c.fill();           // зірочка-«номер»
+  // ближнє крило
+  poly(c, [[-0.12, 0.1], [0.2, 0.1], [0.02, 0.38], [-0.32, 0.38]]); c.fillStyle = HC; c.fill(); c.lineWidth = 0.016; c.stroke();
+  poly(c, [[-0.3, 0.335], [0.0, 0.335], [0.02, 0.38], [-0.32, 0.38]]); c.fillStyle = A; c.fill();
+  // пропелер
+  const pa = Math.abs(Math.cos(ph * 2)) * 0.17;
+  c.fillStyle = 'rgba(255,255,255,.28)'; c.beginPath(); c.ellipse(0.54, 0.05, 0.022, 0.17, 0, 0, TAU); c.fill();
+  c.strokeStyle = 'rgba(30,20,50,.85)'; c.lineWidth = 0.035; c.beginPath(); c.moveTo(0.54, 0.05 - pa); c.lineTo(0.54, 0.05 + pa); c.stroke();
+  c.fillStyle = A; c.beginPath(); c.arc(0.53, 0.05, 0.035, 0, TAU); c.fill(); c.strokeStyle = OUT; c.lineWidth = 0.012; c.stroke();
+  // сніг після влучання
+  if (hit) {
+    c.fillStyle = 'rgba(255,255,255,.96)';
+    for (let k = 0; k < 8; k++) {
+      const a = Math.sin(el.seed * (k + 1) * 12.9898) * 43758.5453, fx = a - Math.floor(a), b = Math.sin(el.seed * (k + 3) * 78.233) * 12345.678, fy = b - Math.floor(b);
+      c.beginPath(); c.arc(-0.45 + fx * 0.9, -0.05 + fy * 0.3, 0.03 + 0.035 * fx, 0, TAU); c.fill();
+    }
+  }
+  c.restore(); c.restore();
+}
+
 /* ---------- кадр ---------- */
 const items = [];
 function render() {
@@ -525,39 +608,20 @@ function render() {
 }
 function drawWorld2D() {
   if (!S.camOn) drawDemoBg();
-  if (S.started && (S.calib || S.time < S.gridUntil || !$('settings').hidden)) drawGrid();
+  if (S.started && S.calib) drawGrid();
 
-  // сліди сніжок на підлозі
-  for (const sp of S.splats) {
-    if (!proj(sp.e, sp.n, S.floor)) continue;
-    const rx = FOC * 0.18 / P.z, ry = rx * clamp((pl.u - S.floor) / (Math.hypot(sp.e - pl.e, sp.n - pl.n) + 0.3), 0.15, 1);
-    ctx.globalAlpha = Math.max(0, 1 - sp.t / 3) * 0.8; ctx.fillStyle = '#fff';
-    ctx.beginPath(); ctx.ellipse(P.x, P.y, rx, ry, 0, 0, TAU); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-  // тіні
-  for (const el of S.elves) {
-    if (!proj(el.e, el.n, S.floor)) continue;
-    const rx = FOC * 0.3 * el.hh / P.z, ry = rx * clamp((pl.u - S.floor) / (Math.hypot(el.e - pl.e, el.n - pl.n) + 0.3), 0.15, 1);
-    ctx.globalAlpha = 0.28 * Math.min(1, el.age * 2); ctx.fillStyle = '#000';
-    ctx.beginPath(); ctx.ellipse(P.x, P.y, rx, ry, 0, 0, TAU); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-
-  // ельфи й кулі за глибиною
+  // літачки й кулі за глибиною
   items.length = 0;
-  for (const el of S.elves) if (proj(el.e, el.n, S.floor)) items.push({ z: P.z, el, x: P.x, y: P.y });
+  for (const el of S.elves) if (proj(el.e, el.n, el.u)) items.push({ z: P.z, el, x: P.x, y: P.y });
   for (const b of S.balls) if (proj(b.e, b.n, b.u)) items.push({ z: P.z, b, x: P.x, y: P.y });
   items.sort((a, b) => b.z - a.z);
   for (const it of items) {
     if (it.el) {
-      const el = it.el, hpx = FOC * el.hh / it.z;
-      let jump = 0, sq = 1;
-      if (el.state === 'hit') { const k = Math.min(1, el.t / 0.6); jump = Math.sin(Math.PI * k) * 0.3; sq = 1 + 0.1 * Math.sin(k * 12) * (1 - k); }
-      ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(cam.roll);
-      ctx.globalAlpha = Math.min(1, el.age * 2) * (el.state === 'hit' ? Math.max(0, 1 - Math.max(0, el.t - 0.35) / 0.25) : 1);
-      ctx.translate(0, -jump * hpx); ctx.scale(sq, 1 / sq);
-      drawElf(ctx, el, hpx);
+      const el = it.el, hpx = FOC * el.hh / it.z; planeView(el);
+      ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(cam.roll + el.spin);
+      ctx.globalAlpha = planeAlpha(el);
+      ctx.scale((el.flip ? -1 : 1) * el.sx, 1); ctx.rotate(-el.tilt);
+      drawPlane(ctx, el, hpx);
       ctx.restore(); ctx.globalAlpha = 1;
     } else {
       const r = Math.max(5, FOC * 0.11 / it.z), g = ctx.createRadialGradient(it.x - r * 0.3, it.y - r * 0.3, r * 0.1, it.x, it.y, r);
@@ -583,11 +647,11 @@ function drawOverlay() {
 
   if (S.started) {
     // стрілки: де ельфи за межами екрана
-    let L = 0, R = 0, Dn = 0;
+    let L = 0, R = 0, Dn = 0, Up = 0;
     for (const el of S.elves) {
       if (el.state !== 'run') continue;
-      if (!proj(el.e, el.n, S.floor + 0.5 * el.hh)) { (el.e * cam.rh[0] + el.n * cam.rh[1] >= 0) ? R++ : L++; continue; }
-      if (P.x < -10) L++; else if (P.x > W + 10) R++; else if (P.y > H + 10) Dn++;
+      if (!proj(el.e, el.n, el.u)) { ((el.e - pl.e) * cam.rh[0] + (el.n - pl.n) * cam.rh[1] >= 0) ? R++ : L++; continue; }
+      if (P.x < -10) L++; else if (P.x > W + 10) R++; else if (P.y > H + 10) Dn++; else if (P.y < -10) Up++;
     }
     ctx.font = '900 24px system-ui,sans-serif'; ctx.textBaseline = 'middle'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(10,25,60,.85)'; ctx.fillStyle = '#ffe58a';
     const arrow = (txt, x, y, al) => { ctx.textAlign = al; ctx.strokeText(txt, x, y); ctx.fillText(txt, x, y); };
@@ -596,6 +660,7 @@ function drawOverlay() {
     if (L) arrow('◀ ' + L, 12 + 4, H * 0.5, 'left');
     if (R) arrow(R + ' ▶', W - 16, H * 0.5, 'right');
     if (Dn) arrow('▼ ' + Dn, W / 2, H - 140, 'center');
+    if (Up) arrow('▲ ' + Up, W / 2, 190, 'center');
     ctx.globalAlpha = 1;
 
     // приціл
@@ -697,7 +762,7 @@ function endCalib(apply) {
   S.paused = false; S.gridUntil = S.time + 3;
 }
 function resetGame() {
-  S.hits = 0; S.level = 1; S.play = 0; S.breaks = 0; S.elves = []; S.balls = []; S.parts = []; S.texts = []; S.splats = []; S.gridUntil = S.time + 4;
+  S.hits = 0; S.level = 1; S.play = 0; S.breaks = 0; S.elves = []; S.balls = []; S.parts = []; S.texts = []; S.splats = []; S.gridUntil = 0;
   updCam0();
   S.spawnT = 3; spawnElf(true);
   updHud();
@@ -715,7 +780,7 @@ async function start(useCam) {
   S.flakes = []; for (let i = 0; i < 60; i++) S.flakes.push({ x: rnd(0, W), y: rnd(0, H), r: rnd(1.2, 3.2), vy: rnd(25, 70), sw: rnd(0.8, 2), ph: rnd(0, TAU) });
   $('start').hidden = true; $('hud').hidden = false; $('btnThrow').hidden = false; $('hint').hidden = false;
   S.started = true; S.paused = false;
-  if (sens) beginCalib(true); else resetGame();
+  resetGame();
   try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
   let note = '';
   if (useCam && !camOk) note = 'Камера недоступна — граємо в кімнаті-демо.';
@@ -726,7 +791,7 @@ async function start(useCam) {
 
 
 /* ---------- WebXR (ARCore): справжня підлога, відстеження руху, глибина ---------- */
-const XR = { session: null, gl: null, glc: null, ref: null, viewer: null, hitSrc: null, depth: false, occ: true, last: 0, vp: null, depthInfo: null, orient: 0, eA: 0, eB: 0, nA: 0, nB: 0, nS: 0, L: null, T: {}, prog: null, buf: null };
+const XR = { session: null, gl: null, glc: null, ref: null, viewer: null, hitSrc: null, depth: false, occ: true, last: 0, vp: null, depthInfo: null, fs: [], floorKnown: false, orient: 0, eA: 0, eB: 0, nA: 0, nB: 0, nS: 0, L: null, T: {}, prog: null, buf: null };
 S.time0 = 0; S.hitT = -9; S.hit = null;
 const toENU = (x, y, z) => [x, -z, y];            // XR (y вгору, -z вперед) → ENU
 const toXR = (e, n, u) => [e, u, -n];
@@ -735,7 +800,7 @@ function mmul(a, b) {
   for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let t = 0; for (let k = 0; k < 4; k++) t += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = t; }
   return o;
 }
-const TW = 112, TH = 156, HPX = 140, COLS = 12, NF = 9;
+const TW = 148, TH = 124, HPX = 120, COLS = 12, NF = 9;
 function buildAtlas() {
   const c = document.createElement('canvas'), rows = Math.ceil(16 * NF / COLS);
   c.width = COLS * TW; c.height = rows * TH;
@@ -743,7 +808,7 @@ function buildAtlas() {
   for (let kind = 0; kind < 2; kind++) for (let pal = 0; pal < 8; pal++) for (let f = 0; f < NF; f++) {
     const idx = (kind * 8 + pal) * NF + f, col = idx % COLS, row = (idx / COLS) | 0;
     const el = { kind, pal, phase: f < 8 ? f * TAU / 8 : 0, wob: 0, seed: 1.7, state: f < 8 ? 'run' : 'hit', t: 0 };
-    g.save(); g.translate(col * TW + TW / 2, row * TH + TH - 8); drawElf(g, el, HPX); g.restore();
+    g.save(); g.translate(col * TW + TW / 2, row * TH + TH * 0.6); drawPlane(g, el, HPX); g.restore();
   }
   return c;
 }
@@ -800,7 +865,7 @@ function occludedAt(pt) {
 // Самоперевірка карти глибини по відомій підлозі: визначаємо орієнтацію осі y або вимикаємо оклюзію
 function checkDepth(view, m) {
   const P = view.projectionMatrix, di = XR.depthInfo;
-  if (!di || XR.orient !== 0 || S.calib) return;
+  if (!di || XR.orient !== 0 || S.calib || !XR.floorKnown) return;
   const camY = m[13];
   for (const [nx, ny] of [[-0.5, -0.4], [0, -0.4], [0.5, -0.4], [-0.4, -0.7], [0.4, -0.7], [0, -0.85]]) {
     const dx = (nx + P[8]) / P[0], dy = (ny + P[9]) / P[5], wy = m[1] * dx + m[5] * dy - m[9];
@@ -829,34 +894,32 @@ function drawGL(view, pose) {
   gl.useProgram(XR.prog); gl.bindBuffer(gl.ARRAY_BUFFER, XR.buf); gl.enableVertexAttribArray(XR.aPos); gl.vertexAttribPointer(XR.aPos, 2, gl.FLOAT, false, 0, 0);
   gl.uniformMatrix4fv(XR.L.uVP, false, XR.vp); gl.uniform1i(XR.L.uTex, 0); gl.activeTexture(gl.TEXTURE0);
   const camR = [m[0], m[1], m[2]], camU = [m[4], m[5], m[6]], cp = [m[12], m[13], m[14]], fy = S.floor;
-  const showGrid = S.calib || S.time < S.gridUntil || !$('settings').hidden;
-  if (showGrid) quad(XR.T.grid, toXR(Math.round(pl.e), Math.round(pl.n), fy + 0.003), FLAT_R, FLAT_U, 16, 16, 0.5, 0.5, [0, 0, 16, 16], [0.3, 0.9, 1, 0.8].map((v, i) => i < 3 ? v * 0.8 : 0.8));
+  const showGrid = S.calib;
+  if (showGrid) quad(XR.T.grid, toXR(Math.round(pl.e), Math.round(pl.n), fy + 0.003), FLAT_R, FLAT_U, 16, 16, 0.5, 0.5, [0, 0, 16, 16], [0.24, 0.72, 0.8, 0.8]);
   if (S.calib && S.hit && S.time0 - S.hitT < 0.4) quad(XR.T.ring, toXR(S.hit.e, S.hit.n, S.hit.u + 0.004), FLAT_R, FLAT_U, 0.4, 0.4, 0.5, 0.5, FULL, [1, 1, 1, 1]);
-  for (const sp of S.splats) { const a = Math.max(0, 1 - sp.t / 3) * 0.8; quad(XR.T.dot, toXR(sp.e, sp.n, fy + 0.005), FLAT_R, FLAT_U, 0.36, 0.36, 0.5, 0.5, FULL, [a, a, a, a]); }
-  for (const el of S.elves) { const a = 0.32 * Math.min(1, el.age * 2) * (el.vis === undefined ? 1 : el.vis); quad(XR.T.dot, toXR(el.e, el.n, fy + 0.006), FLAT_R, FLAT_U, 0.6 * el.hh * 1.2, 0.5 * el.hh * 1.2, 0.5, 0.5, FULL, [0, 0, 0, a]); }
-  // ельфи й кулі, від далеких до близьких
+  // літачки й кулі, від далеких до близьких
   const items = [];
-  for (const el of S.elves) { const p = toXR(el.e, el.n, fy); items.push({ d: Math.hypot(p[0] - cp[0], p[1] - cp[1], p[2] - cp[2]), el, p }); }
+  for (const el of S.elves) { const p = toXR(el.e, el.n, el.u); items.push({ d: Math.hypot(p[0] - cp[0], p[1] - cp[1], p[2] - cp[2]), el, p }); }
   for (const b of S.balls) { const p = toXR(b.e, b.n, b.u); items.push({ d: Math.hypot(p[0] - cp[0], p[1] - cp[1], p[2] - cp[2]), b, p }); }
   items.sort((a, b) => b.d - a.d);
   const dt = XR.dt || 0.016;
   for (const it of items) {
     if (it.el) {
-      const el = it.el, p = it.p;
+      const el = it.el, p = it.p; planeView(el);
       let occ = false;
       if (XR.occ && XR.depthInfo && XR.orient > 0 && it.d < 6.5) {
-        const pts = [[p[0], p[1] + 0.05, p[2]], [p[0], p[1] + 0.5 * el.hh, p[2]], [p[0], p[1] + 0.9 * el.hh, p[2]]];
+        const pts = [p, [p[0], p[1] + 0.3 * el.hh, p[2]], [p[0], p[1] - 0.3 * el.hh, p[2]]];
         occ = pts.filter(occludedAt).length >= 2;
       }
       el.occT = occ ? (el.occT || 0) + dt : 0;            // ховаємо лише якщо затулено стабільно ≥0.5 с
       const vis = el.occT > 0.5 ? 0 : 1;
       el.vis = (el.vis === undefined ? vis : el.vis) + (vis - (el.vis === undefined ? vis : el.vis)) * Math.min(1, dt * 10);
-      let jump = 0; if (el.state === 'hit') { const k = Math.min(1, el.t / 0.6); jump = Math.sin(Math.PI * k) * 0.3; }
-      const a = Math.min(1, el.age * 2) * (el.state === 'hit' ? Math.max(0, 1 - Math.max(0, el.t - 0.35) / 0.25) : 1) * el.vis;
+      const a = planeAlpha(el) * el.vis;
       if (a < 0.02) continue;
       const fr = el.state === 'hit' ? 8 : ((((el.phase % TAU) + TAU) % TAU) / TAU * 8) | 0, idx = (el.kind * 8 + el.pal) * NF + fr, col = idx % COLS, row = (idx / COLS) | 0;
-      const dx = cp[0] - p[0], dz = cp[2] - p[2], l = Math.hypot(dx, dz) || 1, right = [dz / l, 0, -dx / l];
-      quad(XR.T.atlas, [p[0], p[1] + jump * el.hh, p[2]], right, [0, 1, 0], TW / HPX * el.hh, TH / HPX * el.hh, 0.5, 8 / TH,
+      const dx = cp[0] - p[0], dz = cp[2] - p[2], l = Math.hypot(dx, dz) || 1, sg = el.flip ? -1 : 1;
+      const rx = sg * dz / l, rz = sg * (-dx / l), ang = el.tilt + el.spin, c_ = Math.cos(ang), s_ = Math.sin(ang);
+      quad(XR.T.atlas, p, [rx * c_, s_, rz * c_], [-rx * s_, c_, -rz * s_], TW / HPX * el.hh * el.sx, TH / HPX * el.hh, 0.5, 0.4,
         [col * TW / XR.atlasW, row * TH / XR.atlasH, TW / XR.atlasW, TH / XR.atlasH], [a, a, a, a]);
     } else quad(XR.T.ball, it.p, camR, camU, 0.22, 0.22, 0.5, 0.5, FULL, [1, 1, 1, 1]);
   }
@@ -882,7 +945,11 @@ function onXRFrame(t, frame) {
   if (XR.hitSrc) {
     try {
       const rs = frame.getHitTestResults(XR.hitSrc);
-      if (rs.length) { const hp = rs[0].getPose(XR.ref); if (hp) { const q = hp.transform.position, e = toENU(q.x, q.y, q.z); S.hit = { e: e[0], n: e[1], u: e[2] }; S.hitT = S.time0; } }
+      if (rs.length) { const hp = rs[0].getPose(XR.ref); if (hp) { const q = hp.transform.position, e = toENU(q.x, q.y, q.z); S.hit = { e: e[0], n: e[1], u: e[2] }; S.hitT = S.time0;
+        if (!S.calib && cam.f[2] < -0.35 && e[2] < pl.u - 0.4 && e[2] > pl.u - 2.2) {          // дивимось униз — оцінюємо підлогу медіаною
+          XR.fs.push(e[2]); if (XR.fs.length > 15) XR.fs.shift();
+          if (XR.fs.length >= 8) { const a = XR.fs.slice().sort((x, y) => x - y); S.floor = a[a.length >> 1]; XR.floorKnown = true; }
+        } } }
     } catch (e) {}
   }
   XR.vp = mmul(view.projectionMatrix, view.transform.inverse.matrix);
@@ -917,7 +984,7 @@ async function startXR() {
     try { XR.hitSrc = await session.requestHitTestSource({ space: XR.viewer }); } catch (e) { XR.hitSrc = null; }
     const feats = session.enabledFeatures ? Array.from(session.enabledFeatures) : null;
     XR.depth = feats ? feats.includes('depth-sensing') : true;
-    $('occRow').hidden = !XR.depth; $('occSub').textContent = 'Перевіряється по підлозі…';
+    $('occRow').hidden = !XR.depth; $('occSub').textContent = 'Щоб глибина перевірилась, подивись на підлогу';
   } catch (e) {
     const n = e && e.name;
     $('status').textContent = n === 'NotSupportedError' ? '📱 AR не підтримується цим пристроєм/браузером (потрібні Chrome і ARCore).'
@@ -929,7 +996,7 @@ async function startXR() {
   S.flakes = []; for (let i = 0; i < 40; i++) S.flakes.push({ x: rnd(0, W), y: rnd(0, H), r: rnd(1.2, 3.2), vy: rnd(25, 70), sw: rnd(0.8, 2), ph: rnd(0, TAU) });
   $('start').hidden = true; $('hud').hidden = false; $('btnThrow').hidden = false; $('hint').hidden = false;
   S.started = true; S.paused = false;
-  beginCalib(true);
+  resetGame();
   XR.session.requestAnimationFrame(onXRFrame);
   setTimeout(hideHint, 12000);
 }
