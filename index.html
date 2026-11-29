@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>FPV AR · демо-симулятор цілей</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:ui-monospace,Menlo,Consolas,monospace;color:#e8f1ff;-webkit-user-select:none;user-select:none}
+#view{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000;display:none}
+#noise{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;opacity:.08;mix-blend-mode:overlay;pointer-events:none}
+#scan{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px)}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
+#btns{position:fixed;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));display:flex;gap:6px}
+button{font:inherit;color:#e8f1ff;background:rgba(10,20,35,.65);border:1px solid rgba(160,200,255,.45);border-radius:8px;padding:8px 12px;min-height:38px;cursor:pointer}
+button:active{background:rgba(60,110,180,.7)}
+button.on{background:rgba(40,160,90,.75);border-color:#7dffb0}
+#panel{position:fixed;top:0;right:0;bottom:0;width:min(440px,100%);background:rgba(8,14,24,.96);border-left:1px solid rgba(160,200,255,.3);overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:calc(10px + env(safe-area-inset-top)) 12px 40px;font-size:13px;line-height:1.35;display:none;z-index:5}
+#panel.open{display:block}
+#panel h2{margin:4px 0 8px;font-size:16px}
+#panel details{border:1px solid rgba(160,200,255,.2);border-radius:8px;margin:8px 0;padding:4px 8px}
+#panel summary{cursor:pointer;padding:6px 0;font-weight:700}
+.row{display:grid;grid-template-columns:1fr 1.3fr 52px;gap:6px;align-items:center;margin:5px 0}
+.row.sel{grid-template-columns:1fr 1.3fr}
+.row label{color:#b9cbe6}
+.row output{text-align:right;color:#9fe0ff}
+input[type=range]{width:100%}
+select,input[type=number]{width:100%;font:inherit;color:#e8f1ff;background:#13233a;border:1px solid #35567f;border-radius:6px;padding:5px}
+.mapr{display:grid;grid-template-columns:78px 62px 40px 1fr 62px;gap:5px;align-items:center;margin:5px 0}
+.bar{height:10px;background:#13233a;border-radius:5px;position:relative;overflow:hidden}
+.bar i{position:absolute;top:0;bottom:0;width:4px;background:#7dffb0;left:50%}
+.hint{color:#9db3d1;margin:4px 0 8px}
+.btnrow{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.tp{margin:4px 0;padding:4px 0;border-top:1px dashed rgba(160,200,255,.2)}
+.tp b{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+</style>
+</head>
+<body>
+<video id="cam" playsinline muted autoplay></video>
+<canvas id="view"></canvas>
+<canvas id="noise" width="160" height="90"></canvas>
+<div id="scan"></div><div id="vig"></div>
+<div id="btns"><button id="bCen" style="display:none">⌖</button><button id="bArm">ARM</button><button id="bMode">ANGLE</button><button id="bAR">AR</button><button id="bGear">⚙</button></div>
+<div id="panel"></div>
+<script>
+(()=>{
+'use strict';
+const TAU=Math.PI*2,D2R=Math.PI/180,G=9.81;
+const $=s=>document.querySelector(s);
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+const rand=(a,b)=>a+Math.random()*(b-a);
+const randn=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(TAU*v)};
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const len=a=>Math.hypot(a[0],a[1],a[2]);
+const norm=a=>{const l=len(a)||1;return [a[0]/l,a[1]/l,a[2]/l]};
+const clampLen=(a,m)=>{const l=len(a);return l>m?mul(a,m/l):a};
+// кватерніони [x,y,z,w]
+const qmul=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
+const qrot=(q,v)=>{const qv=[q[0],q[1],q[2]],t=mul(cross(qv,v),2);return add(add(v,mul(t,q[3])),cross(qv,t))};
+const qconj=q=>[-q[0],-q[1],-q[2],q[3]];
+const qnorm=q=>{const l=Math.hypot(q[0],q[1],q[2],q[3])||1;return [q[0]/l,q[1]/l,q[2]/l,q[3]/l]};
+const qaxis=(ax,ang)=>{const s=Math.sin(ang/2);return [ax[0]*s,ax[1]*s,ax[2]*s,Math.cos(ang/2)]};
+
+/* ---------- налаштування ---------- */
+const BEH={hover:'hover',balloon:'drift',patrol:'patrol',evader:'wander',fast:'wander',decoy:'patrol'};
+const DEF={
+  fov:100,tilt:15,camMode:'thrust',camOff:0,arFov:60,arAssist:85,massKg:5,thrustKgf:20,armA:0.22,motorH:0.4,noseL:0.6,wingS:0.15,wingH:0.3,kGyr:0.3,vmaxKmh:550,autoScale:true,rateRP:670,rateY:400,expo:0.4,angleMax:75,mode:'angle',
+  wind:3,gust:2,gridShape:'dome',gridR:120,gridH:60,minSpawn:25,showGrid:true,
+  arrows:'all',analog:true,keepCount:true,minPx:3,lostT:2.5,lostPenalty:5,
+  map:{roll:{ax:0,inv:false},pitch:{ax:1,inv:true},thr:{ax:2,inv:false},yaw:{ax:3,inv:false},arm:{ax:-1,inv:false},mode:{ax:-1,inv:false}},
+  types:{
+    hover:{name:'Зависла',color:'#4cc9f0',count:2,R:2,vmin:0,vmax:0,zmin:8,zmax:40,amax:6,dodge:0,dlost:220,border:'stay',base:10},
+    balloon:{name:'Куля (дрейф)',color:'#a7f070',count:1,R:3,vmin:1,vmax:3,zmin:10,zmax:60,amax:2,dodge:0,dlost:220,border:'flee',base:8},
+    patrol:{name:'Патруль',color:'#ffd166',count:2,R:2,vmin:4,vmax:9,zmin:6,zmax:40,amax:8,dodge:0,dlost:220,border:'stay',base:15},
+    evader:{name:'Ухильна',color:'#ff7aa2',count:3,R:1.6,vmin:6,vmax:12,zmin:6,zmax:45,amax:10,dodge:20,rmin:0.3,rmax:0.6,dlost:220,border:'stay',base:25},
+    fast:{name:'Швидка дрібна',color:'#c77dff',count:1,R:1.1,vmin:14,vmax:22,zmin:5,zmax:50,amax:30,dodge:40,rmin:0.15,rmax:0.35,dlost:260,border:'flee',base:40},
+    decoy:{name:'Хибна',color:'#ff9f1c',count:1,R:2,vmin:3,vmax:7,zmin:6,zmax:40,amax:8,dodge:0,dlost:220,border:'stay',base:-20}
+  }
+};
+let cfg=JSON.parse(JSON.stringify(DEF));
+const KEY='fpvardemo.v1';
+function merge(t,s){for(const k in s){if(!(k in t))continue;if(s[k]&&typeof s[k]==='object'&&!Array.isArray(s[k])&&t[k]&&typeof t[k]==='object')merge(t[k],s[k]);else if(typeof t[k]===typeof s[k])t[k]=s[k]}}
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)merge(cfg,s);if(cfg.angleMax===55)cfg.angleMax=75}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch(e){}};
+
+/* ---------- стан симуляції ---------- */
+const drone={p:[0,0.5,0],v:[0,0,0],q:[0,0,0,1],w:[0,0,0],thr:0,m:[0,0,0,0],ir:[0,0,0],sf:[0,0],hdg:[0,0,1]};
+let armed=false,crashed=0,simT=0,paused=false;
+const stats={score:0,hits:0,miss:0,lost:0};
+const targets=[],queue=[],effects=[],toasts=[];
+let nextId=1;
+const inp={roll:0,pitch:0,yaw:0,thr:0,src:'—'};
+
+function resetDrone(){drone.p=[0,cfg.motorH+0.1,0];drone.v=[0,0,0];drone.q=[0,0,0,1];drone.w=[0,0,0];drone.thr=0;drone.m=[0,0,0,0];drone.ir=[0,0,0];drone.sf=[0,0];armed=false;if(AR.on){drone.p=[0,40,0];armed=true}syncBtns()}
+function toast(text,color){toasts.push({text,color:color||'#e8f1ff',t0:performance.now()});if(toasts.length>4)toasts.shift()}
+
+const fmtD=d=>d>=10000?(d/1000).toFixed(1)+' км':d>=1000?(d/1000).toFixed(2)+' км':d.toFixed(0)+' м';
+const fogK={v:1};
+const TWR=()=>cfg.thrustKgf/Math.max(0.1,cfg.massKg);
+const eff=T=>{if(!cfg.autoScale)return T;const k=Math.max(1,cfg.gridR/120);if(k<=1)return T;return Object.assign({},T,{R:T.R*Math.pow(k,0.6),dlost:T.dlost*k,dodge:T.dodge*Math.pow(k,0.7)})};
+/* ---------- вітер ---------- */
+const WDIR=0.9;
+function windAt(t,p){const m=cfg.wind,g=cfg.gust;
+  const gx=Math.sin(.55*t+.03*p[0]+1.2)*.5+Math.sin(1.7*t+.05*p[2])*.3+Math.sin(3.9*t+.11*p[1]+2)*.2;
+  const gz=Math.sin(.62*t+.03*p[2]+.4)*.5+Math.sin(1.3*t+.05*p[0]+3)*.3+Math.sin(4.3*t+.1*p[1])*.2;
+  const gy=Math.sin(.9*t+.06*p[0])*.4+Math.sin(2.7*t+.07*p[2]+1)*.3;
+  return [m*Math.sin(WDIR)+g*gx,g*gy*.5,m*Math.cos(WDIR)+g*gz]}
+
+/* ---------- фізика дрона ---------- */
+const rateFn=(x,maxDeg,expo)=>maxDeg*D2R*(x*(1-expo)+x*x*x*expo);
+/* Модель: торцевий (tail-sitter) дрон, як на фото — довгий корпус, 4 мотори внизу на хвості,
+   стрілоподібні крила, центр мас ВИЩЕ площини моторів. Вісь Y тіла = вісь корпусу/тяги, Z = «черево» (вперед у висінні). */
+const RHO0=1.225,KQ=0.05;
+const HCf=()=>cfg.motorH+0.1;                 // висота ЦМ над землею, коли стоїть на хвості
+const MOT=[[1,1,1],[-1,1,-1],[-1,-1,1],[1,-1,-1]]; // [знак x, знак z, напрям обертання]
+function nosePos(){return add(drone.p,mul(qrot(drone.q,[0,1,0]),cfg.noseL))}
+function inertia(){const m=cfg.massKg,k=cfg.kGyr;return [m*k*k,m*0.012,m*k*k]}
+function stepDrone(dt){stepDrone1(dt/2);stepDrone1(dt/2)}
+function stepDrone1(dt){
+  const d=drone,c=cfg,m=Math.max(0.1,c.massKg),A=Math.max(0.05,c.armA),H=c.motorH,HC=HCf();
+  const I=inertia(),mr=Math.max(0.2,m/0.8),Tm=c.thrustKgf*G/4;
+  // курс: горизонтальна проєкція (ніс + черево) — працює і у висінні, і в крейсері
+  const Yb=qrot(d.q,[0,1,0]),Zb=qrot(d.q,[0,0,1]);
+  const hv=[Yb[0]+Zb[0],0,Yb[2]+Zb[2]],hl=Math.hypot(hv[0],hv[2]);
+  if(hl>0.2)d.hdg=[hv[0]/hl,0,hv[2]/hl];
+  const rh=[d.hdg[2],0,-d.hdg[0]];
+  const onGround=d.p[1]<=HC+0.02,arOn=AR.on&&AR.ok;
+  const ena=armed&&!crashed&&!(onGround&&inp.thr<0.12);
+  // ---- завдання кутової швидкості ----
+  const yawR=rateFn(inp.yaw,c.rateY,c.expo);
+  let wc;
+  if(c.mode==='acro'){
+    wc=[rateFn(inp.pitch,c.rateRP,c.expo),yawR,-rateFn(inp.roll,c.rateRP,c.expo)];
+  }else{
+    const tr=Math.tan(inp.roll*c.angleMax*D2R),tp=Math.tan(inp.pitch*c.angleMax*D2R);
+    const ud=norm([rh[0]*tr+d.hdg[0]*tp,1,rh[2]*tr+d.hdg[2]*tp]);
+    const e=cross(Yb,ud),eb=qrot(qconj(d.q),e),kp=4.5,lim=c.rateRP*D2R;
+    wc=[clamp(kp*eb[0],-lim,lim),yawR,clamp(kp*eb[2],-lim,lim)];
+  }
+  // ---- повітря ----
+  const wind=windAt(simT,d.p),alt=Math.max(0,d.p[1]-HC),rho=RHO0*Math.exp(-alt/9000);
+  const vb=qrot(qconj(d.q),sub(d.v,wind));
+  // ---- контур швидкості -> момент -> елевони + змішувач на 4 мотори ----
+  const kr=14;
+  const ki=18,er=[wc[0]-d.w[0],wc[1]-d.w[1],wc[2]-d.w[2]];
+  // елевони: тангаж (X) і обертання навколо корпусу (Y); авторитет ~ швидкісний напір; решту беруть мотори
+  const Vb=len(vb),qd=0.5*rho*Vb*Vb,tS=qd*c.wingS*0.15,ks=1-Math.exp(-dt/0.05);
+  if(ena&&!arOn){const cap=[(4*A*Tm*0.35+tS)/(I[0]*ki),(4*KQ*Tm*0.35+0.4*tS)/(I[1]*ki),(4*A*Tm*0.35)/(I[2]*ki)];
+    for(let i=0;i<3;i++)d.ir[i]=clamp(d.ir[i]+er[i]*dt,-cap[i],cap[i])}else d.ir=[0,0,0];
+  const tq0=(ena&&!arOn)?[I[0]*(kr*er[0]+ki*d.ir[0]),I[1]*(kr*er[1]+ki*d.ir[1]),I[2]*(kr*er[2]+ki*d.ir[2])]:[0,0,0];
+  const tsx=ena?clamp(tq0[0],-tS,tS):0,tsy=ena?clamp(tq0[1],-tS*0.4,tS*0.4):0;
+  d.sf[0]+=(tsx-d.sf[0])*ks;d.sf[1]+=(tsy-d.sf[1])*ks;
+  const tq=[tq0[0]-d.sf[0],tq0[1]-d.sf[1],tq0[2]];
+  const col=ena?Math.pow(clamp(inp.thr,0,1),1.5)*Tm*4:0;
+  const dl=MOT.map(([sx,sz,sp])=>(-sz*tq[0]+sx*tq[2])/(4*A)+sp*tq[1]/(4*KQ));
+  let base=col/4;const mx=Math.max(...dl),mn=Math.min(...dl),Tmin=ena?0.03*Tm:0;
+  if(base+mx>Tm)base=Tm-mx;if(base+mn<Tmin)base=Tmin-mn;
+  const km=1-Math.exp(-dt/(0.06*Math.pow(mr,0.3)));
+  for(let i=0;i<4;i++){const cmd=clamp(base+dl[i],Tmin,Tm);d.m[i]+=(cmd-d.m[i])*km}
+  // ---- сили і моменти (в системі тіла) ----
+  const vm=Math.max(20,c.vmaxKmh/3.6),Af=0.0314;
+  const Dref=0.5*RHO0*(0.12*Af+0.02*c.wingS)*vm*vm,vp=vm/(1-Math.min(0.9,Dref/(Tm*4)));
+  const fin=clamp(1-Math.max(0,vb[1])/vp,0.03,1);   // тяга падає з осьовою швидкістю (крок гвинта)
+  let F=[0,0,0],Tq=[0,0,0],Tsum=0;
+  const put=(f,r)=>{F=add(F,f);Tq=add(Tq,cross(r,f))};
+  const loc=r=>add(vb,cross(d.w,r));
+  for(let i=0;i<4;i++){
+    const T=d.m[i]*fin,[sx,sz,sp]=MOT[i],r=[sx*A,-H,sz*A];Tsum+=T;
+    put([0,T,0],r);Tq[1]+=sp*KQ*T;
+    const u=loc(r);put([-0.5*T*u[0]/140,0,-0.5*T*u[2]/140],r);               // H-сила ротора
+    const sp2=Math.hypot(u[0],u[2]);const k=-0.5*rho*0.9*0.02*sp2;put([k*u[0],0,k*u[2]],r); // гондола мотора
+  }
+  { // крила (нормальна сила + тертя), ЦТ крила нижче ЦМ
+    const r=[0,-c.wingH,0],u=loc(r),V=len(u)+1e-3,s=u[2]/V,cn=Math.min(2*Math.PI*Math.abs(s),1.2)*Math.sign(s);
+    const ft=-0.5*rho*c.wingS*0.02*V;put([ft*u[0],ft*u[1],-0.5*rho*c.wingS*V*V*cn],r)}
+  { // фюзеляж: осьовий опір + поперечний
+    const r=[0,-0.1,0],u=loc(r),cd=u[1]>0?0.12:0.6,spf=Math.hypot(u[0],u[2]),k=-0.5*rho*1.0*0.24*spf;
+    put([k*u[0],-0.5*rho*cd*Af*Math.abs(u[1])*u[1],k*u[2]],r)}
+  { // аеродинамічне демпфування обертання
+    const kd=0.5*rho*Vb*Math.max(c.wingS,0.02)*0.12*15;
+    Tq[0]-=(kd+0.2)*d.w[0];Tq[2]-=(kd+0.2)*d.w[2];Tq[1]-=(0.1*kd+0.01)*d.w[1]}
+  Tq[0]+=d.sf[0];Tq[1]+=d.sf[1];
+  d.thr=Tsum/(Tm*4);
+  // ---- обертальна динаміка: I·dω/dt = τ − ω×Iω ----
+  const Iw=[I[0]*d.w[0],I[1]*d.w[1],I[2]*d.w[2]],gy=cross(d.w,Iw);
+  d.w=[d.w[0]+(Tq[0]-gy[0])/I[0]*dt,d.w[1]+(Tq[1]-gy[1])/I[1]*dt,d.w[2]+(Tq[2]-gy[2])/I[2]*dt];
+  const wdt=mul(d.w,dt),ang=len(wdt);
+  if(ang>1e-9)d.q=qnorm(qmul(d.q,qaxis(mul(wdt,1/ang),ang)));
+  if(arOn){d.q=qnlerp(d.q,AR.q,1-Math.exp(-dt/0.03));d.w=[0,0,0]}
+  // ---- поступальна динаміка ----
+  const a=add(mul(qrot(d.q,F),1/m),[0,-G*(1-(arOn&&armed?c.arAssist/100:0)),0]);
+  d.v=add(d.v,mul(a,dt));
+  {const ss=len(d.v);if(ss>vm)d.v=mul(d.v,vm/ss)}
+  d.p=add(d.p,mul(d.v,dt));
+  if(d.p[1]<=HC){
+    const vy=d.v[1],spd=len(d.v),upY=qrot(d.q,[0,1,0])[1];
+    if(!crashed&&(vy<-8||(spd>15&&vy<-3)||(upY<0.6&&vy<-2))){crashed=1.6;toast('РОЗБИВСЯ · удар '+(0.5*m*spd*spd/1000).toFixed(1)+' кДж','#ff5a5a')}
+    d.p[1]=HC;if(d.v[1]<0)d.v[1]=0;
+    const fr=Math.exp(-4*dt);d.v[0]*=fr;d.v[2]*=fr;
+    if(d.thr<0.2&&Math.hypot(d.v[0],d.v[2])<1.5){d.v[0]=0;d.v[2]=0}
+    if(d.thr<0.25&&!arOn){ // стоїть на хвості: вирівнювання
+      const yaw=Math.atan2(d.hdg[0],d.hdg[2]);const qy=qaxis([0,1,0],yaw);
+      let tq2=d.q;const s2=(tq2[0]*qy[0]+tq2[1]*qy[1]+tq2[2]*qy[2]+tq2[3]*qy[3])<0?-1:1;const kk=Math.min(1,10*dt);
+      d.q=qnorm([tq2[0]+(s2*qy[0]-tq2[0])*kk,tq2[1]+(s2*qy[1]-tq2[1])*kk,tq2[2]+(s2*qy[2]-tq2[2])*kk,tq2[3]+(s2*qy[3]-tq2[3])*kk]);
+      d.w=mul(d.w,0.5);
+    }
+  }
+}
+
+/* ---------- решітка й цілі ---------- */
+function inGrid(p){const R=cfg.gridR,H=cfg.gridH,r2=p[0]*p[0]+p[2]*p[2];
+  if(p[1]<0)return false;if(cfg.gridShape==='cyl')return r2<=R*R&&p[1]<=H;return r2/(R*R)+p[1]*p[1]/(H*H)<=1}
+function randInGrid(zmin,zmax){
+  for(let i=0;i<80;i++){const a=rand(0,TAU),r=cfg.gridR*Math.sqrt(Math.random());
+    const p=[r*Math.cos(a),rand(Math.max(zmin,1),Math.max(Math.min(zmax,cfg.gridH),Math.max(zmin,1)+0.1)),r*Math.sin(a)];if(inGrid(p))return p}
+  return [0,clamp((zmin+zmax)/2,1,cfg.gridH*0.9),0]}
+function spawn(type){
+  const T=cfg.types[type];let p;
+  for(let i=0;i<40;i++){p=randInGrid(T.zmin,T.zmax);if(len(sub(p,drone.p))>=cfg.minSpawn)break}
+  const sp=rand(T.vmin,T.vmax),h=rand(0,TAU);
+  const t={id:nextId++,type,p,v:[sp*Math.sin(h),0,sp*Math.cos(h)],speed:sp,h,el:0,wp:null,home:[...p],
+    born:simT,jinkT:0,jinkDir:[0,0,0],cool:0,threat:-1,react:0,dmin:1e9,engaged:false,lostT:0,warned:false,prev:[...p],bob:rand(0,TAU),fleeing:false};
+  targets.push(t);return t}
+function removeTarget(t,respawn){const i=targets.indexOf(t);if(i>=0)targets.splice(i,1);
+  if(respawn&&cfg.keepCount)queue.push({type:t.type,at:simT+1.5})}
+function ensureCounts(){
+  if(!cfg.keepCount)return;
+  for(const k in cfg.types){
+    const n=targets.filter(t=>t.type===k).length+queue.filter(q=>q.type===k).length,want=cfg.types[k].count;
+    if(n<want){for(let i=n;i<want;i++)spawn(k)}
+    else if(n>want){let ex=n-want;for(let i=queue.length-1;i>=0&&ex>0;i--)if(queue[i].type===k){queue.splice(i,1);ex--}
+      for(let i=targets.length-1;i>=0&&ex>0;i--)if(targets[i].type===k){targets.splice(i,1);ex--}}}}
+function clearAll(){targets.length=0;queue.length=0}
+
+function updTarget(t,dt){
+  const T=eff(cfg.types[t.type]),bh=BEH[t.type];
+  let vd=[0,0,0],tau=0.35,kw=0.03;
+  const outside=!inGrid(t.p);
+  if(bh==='hover'){vd=clampLen(mul(sub(t.home,t.p),0.9),3);kw=0.06}
+  else if(bh==='drift'){t.h+=randn()*0.25*dt;vd=[t.speed*Math.sin(t.h),Math.sin(simT*0.4+t.bob)*0.8,t.speed*Math.cos(t.h)];tau=2.5;kw=0.6}
+  else if(bh==='patrol'){
+    if(!t.wp||len(sub(t.wp,t.p))<Math.max(3,t.speed*0.4))t.wp=randInGrid(T.zmin,T.zmax);
+    const d=sub(t.wp,t.p),dl=len(d)||1;vd=mul(d,t.speed*Math.min(1,0.3+dl/Math.max(15,t.speed*1.5))/dl)}
+  else{ // wander + ухилення
+    const sp=t.speed;
+    if(outside&&T.border==='flee'){t.fleeing=true;const dv=len(t.v)>1?norm(t.v):norm(t.p);vd=mul(dv,sp)}
+    else if(outside){vd=mul(norm(sub([0,(T.zmin+T.zmax)/2,0],t.p)),sp)}
+    else{t.h+=randn()*1.0*dt;t.el=clamp(t.el+randn()*0.8*dt,-0.35,0.35);
+      vd=[sp*Math.cos(t.el)*Math.sin(t.h),sp*Math.sin(t.el),sp*Math.cos(t.el)*Math.cos(t.h)]}
+    if(T.dodge>0&&!t.fleeing){
+      const r=sub(drone.p,t.p),d=len(r)||1,rh=mul(r,1/d),vrel=sub(drone.v,t.v),dd=dot(vrel,rh),ds=len(drone.v);
+      const aim=ds>1?dot(mul(drone.v,1/ds),mul(rh,-1)):0;
+      const threat=d<T.dodge&&dd<-2&&aim>0.9;
+      if(threat&&t.jinkT<=0&&simT>t.cool){
+        if(t.threat<0){t.threat=simT;t.react=rand(T.rmin||0.25,T.rmax||0.5)}
+        if(simT-t.threat>=t.react){
+          const s=ds>1?mul(drone.v,1/ds):[0,0,1],rel=sub(t.p,drone.p);
+          let off=sub(rel,mul(s,dot(rel,s)));
+          const rnd=norm(cross(s,[rand(-1,1),rand(-1,1),rand(-1,1)]));
+          off=len(off)>0.3?norm(off):rnd;
+          t.jinkDir=norm(add(off,mul(rnd,0.5)));t.jinkT=0.9;t.cool=simT+1.6;t.threat=-1}
+      }else if(!threat)t.threat=-1;
+      if(t.jinkT>0){t.jinkT-=dt;vd=mul(t.jinkDir,sp*1.25)}
+    }
+  }
+  {const mg=Math.max(2,t.speed*0.5),vv=Math.max(2,t.speed*0.15);
+   if(t.p[1]<T.zmin+mg)vd[1]=Math.max(vd[1],vv);
+   if(t.p[1]>T.zmax-mg)vd[1]=Math.min(vd[1],-vv)}
+  const w=windAt(simT,t.p);
+  let a=clampLen(mul(sub(vd,t.v),1/tau),T.amax);
+  a=add(a,mul(sub(w,t.v),kw));
+  t.prev=t.p;t.v=add(t.v,mul(a,dt));t.p=add(t.p,mul(t.v,dt));
+  if(t.p[1]<0.5){t.p[1]=0.5;if(t.v[1]<0)t.v[1]=0}
+}
+function segDist(r0,r1){const d=sub(r1,r0),l2=dot(d,d);let s=l2>1e-9?clamp(-dot(r0,d)/l2,0,1):0;return len(add(r0,mul(d,s)))}
+const droneR=0.3;let lastWarn=-9;
+function judge(t,dPrev){
+  const T=eff(cfg.types[t.type]);
+  const np=nosePos(),r0=sub(dPrev,t.prev),r1=sub(np,t.p);
+  const dm=segDist(r0,r1),d=len(r1);
+  if(dm<=T.R+droneR){
+    const acc=1+(1-clamp(dm/(T.R+droneR),0,1));
+    const pts=Math.round(T.base*acc);stats.score+=pts;
+    if(T.base<0){stats.miss++;toast('ХИБНА ЦІЛЬ! '+pts,'#ff5a5a')}else{stats.hits++;toast('ВЛУЧАННЯ +'+pts,'#7dffb0')}
+    effects.push({p:[...t.p],t0:simT,color:T.base<0?'#ff5a5a':'#7dffb0',R:T.R,txt:(pts>0?'+':'')+pts});
+    removeTarget(t,true);return}
+  const zone=Math.max(6*T.R,10);
+  if(d<zone){if(!t.engaged){t.engaged=true;t.dmin=1e9}t.dmin=Math.min(t.dmin,dm)}
+  else if(t.engaged&&d>zone*1.2){t.engaged=false;stats.miss++;toast('ПРОМАХ: '+fmtD(t.dmin),'#ffd166')}
+  // втрата
+  const rpx=f_px()*T.R/Math.max(d,0.1);
+  const active=armed&&simT-t.born>5;
+  const danger=Math.max(d/T.dlost,active?cfg.minPx/rpx:0);
+  if(danger>0.8&&!t.warned&&simT-lastWarn>1.5){t.warned=true;lastWarn=simT;toast('ЦІЛЬ ВІДДАЛЯЄТЬСЯ: '+T.name+' #'+t.id,'#ffd166')}
+  if(danger<0.7)t.warned=false;
+  if(active&&rpx<cfg.minPx)t.lostT+=1/120;else t.lostT=0;
+  if(d>T.dlost||t.lostT>cfg.lostT){stats.lost++;stats.score-=cfg.lostPenalty;
+    toast('ЦІЛЬ ВТРАЧЕНА: '+T.name+' #'+t.id,'#ff5a5a');removeTarget(t,true)}
+}
+
+/* ---------- AR-режим: камера телефона + орієнтація з акселерометра/гіроскопа ---------- */
+const AR={on:false,ok:false,abs:false,needCal:false,a:0,b:90,g:0,yaw0:0,q:[0,0,0,1],thr:0.4,drag:null,stream:null};
+const qnlerp=(a,b,k)=>{const s=(a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3])<0?-1:1;return qnorm([a[0]+(s*b[0]-a[0])*k,a[1]+(s*b[1]-a[1])*k,a[2]+(s*b[2]-a[2])*k,a[3]+(s*b[3]-a[3])*k])};
+function mat2q(X,Y,Z){const m00=X[0],m10=X[1],m20=X[2],m01=Y[0],m11=Y[1],m21=Y[2],m02=Z[0],m12=Z[1],m22=Z[2],tr=m00+m11+m22;let x,y,z,w;
+  if(tr>0){const s=Math.sqrt(tr+1)*2;w=s/4;x=(m21-m12)/s;y=(m02-m20)/s;z=(m10-m01)/s}
+  else if(m00>m11&&m00>m22){const s=Math.sqrt(1+m00-m11-m22)*2;w=(m21-m12)/s;x=s/4;y=(m01+m10)/s;z=(m02+m20)/s}
+  else if(m11>m22){const s=Math.sqrt(1+m11-m00-m22)*2;w=(m02-m20)/s;x=(m01+m10)/s;y=s/4;z=(m12+m21)/s}
+  else{const s=Math.sqrt(1+m22-m00-m11)*2;w=(m10-m01)/s;x=(m02+m20)/s;y=(m12+m21)/s;z=s/4}
+  return qnorm([x,y,z,w])}
+// осі камери телефона (вправо / вперед по об'єктиву / верх кадру) у світі гри: X=схід, Y=вгору, Z=північ
+function arAxes(){
+  const a=AR.a*D2R,b=AR.b*D2R,g=AR.g*D2R,cA=Math.cos(a),sA=Math.sin(a),cB=Math.cos(b),sB=Math.sin(b),cG=Math.cos(g),sG=Math.sin(g);
+  const xd=[cA*cG-sA*sB*sG,cG*sA+cA*sB*sG,-cB*sG],yd=[-cB*sA,cA*cB,sB],zd=[cA*sG+cG*sA*sB,sA*sG-cA*cG*sB,cB*cG];
+  const sa=(screen.orientation&&screen.orientation.angle!=null?screen.orientation.angle:(window.orientation||0))*D2R,cs=Math.cos(sa),ss=Math.sin(sa);
+  const right=add(mul(xd,cs),mul(yd,-ss)),up=add(mul(xd,ss),mul(yd,cs)),fwd=mul(zd,-1);
+  const m=v=>[v[0],v[2],v[1]];
+  return {right:m(right),fwd:m(fwd),up:m(up)}}
+function arHeading(){const A=arAxes();const hl=Math.hypot(A.fwd[0],A.fwd[2]);
+  return hl>0.35?Math.atan2(A.fwd[0],A.fwd[2]):Math.atan2(A.up[0],A.up[2])}
+function arQuat(){
+  const A=arAxes(),th=-AR.yaw0,c=Math.cos(th),s=Math.sin(th),ry=v=>[v[0]*c+v[2]*s,v[1],-v[0]*s+v[2]*c];
+  return mat2q(ry(A.right),ry(A.fwd),ry(mul(A.up,-1)))}
+function onOri(e){
+  if(e.alpha==null||e.beta==null||e.gamma==null)return;
+  if(e.type==='deviceorientationabsolute')AR.abs=true;else if(AR.abs)return;
+  AR.a=e.alpha;AR.b=e.beta;AR.g=e.gamma;AR.ok=true}
+async function startCam(){
+  const v=$('#cam');
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw {name:'NoMediaDevices',message:(isSecureContext?'':'сторінка не HTTPS/localhost')};AR.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+    v.srcObject=AR.stream;await v.play();v.style.display='block';AR.cam=true
+  }catch(e){AR.cam=false;v.style.display='none';toast('Камера недоступна ('+(e.name||'?')+(e.message?': '+e.message:'')+'). Потрібен HTTPS або localhost','#ffd166')}}
+function stopCam(){AR.cam=false;if(AR.stream){AR.stream.getTracks().forEach(t=>t.stop());AR.stream=null}const v=$('#cam');v.srcObject=null;v.style.display='none'}
+async function enableAR(){
+  try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+    const r=await Promise.race([DeviceOrientationEvent.requestPermission(),new Promise(res=>setTimeout(()=>res('timeout'),4000))]);
+    if(r==='denied'){toast('Немає дозволу на датчики руху','#ff5a5a');return}}}catch(e){}
+  AR.on=true;AR.cam=false;AR.ok=false;AR.abs=false;AR.needCal=true;AR.thr=Math.pow(1/TWR(),2/3);
+  addEventListener('deviceorientationabsolute',onOri,true);addEventListener('deviceorientation',onOri,true);
+  drone.p=[0,40,0];drone.v=[0,0,0];drone.q=[0,0,0,1];drone.w=[0,0,0];drone.ir=[0,0,0];drone.sf=[0,0];
+  const h0=cfg.massKg*G/4;drone.m=[h0,h0,h0,h0];armed=true;crashed=0;
+  syncBtns();applyAnalog();toast('AR: летіть туди, куди цілитесь','#7dffb0');
+  startCam();
+  setTimeout(()=>{if(AR.on&&!AR.ok)toast('Датчики орієнтації не відповідають: відкрийте файл у Chrome на телефоні і дозвольте доступ','#ffd166')},2500);
+  try{AR.wl=await navigator.wakeLock.request('screen')}catch(e){}}
+function disableAR(){
+  AR.on=false;AR.ok=false;removeEventListener('deviceorientationabsolute',onOri,true);removeEventListener('deviceorientation',onOri,true);
+  stopCam();try{AR.wl&&AR.wl.release()}catch(e){}
+  resetDrone();applyAnalog();syncBtns()}
+const arThrFromY=y=>{const y0=H*0.2,y1=H*0.8;AR.thr=clamp((y1-y)/(y1-y0),0,1)};
+
+/* ---------- введення ---------- */
+let pad=null,learn=null,padBase=null;
+const keys={};let kbThr=0,kb={roll:0,pitch:0,yaw:0};
+const touches=new Map();let touchSeen=false;
+function getPad(){
+  const l=navigator.getGamepads?navigator.getGamepads():[];let best=null;
+  for(const g of l){if(g&&g.connected&&g.axes&&g.axes.length>=4){if(!best||/boxer|radiomaster|edgetx|opentx|joystick/i.test(g.id))best=g}}
+  return best}
+const dz=x=>Math.abs(x)<0.03?0:x;
+const axv=(g,m)=>m.ax>=0&&m.ax<g.axes.length?g.axes[m.ax]*(m.inv?-1:1):0;
+let lastArmSw=null,lastModeSw=null,mapUI={};
+function readInput(dt){
+  pad=getPad();
+  if(AR.on){inp.roll=inp.pitch=inp.yaw=0;inp.thr=AR.thr;inp.src='SENSOR';return}
+  if(pad){
+    const M=cfg.map;
+    inp.roll=dz(axv(pad,M.roll));inp.pitch=dz(axv(pad,M.pitch));inp.yaw=dz(axv(pad,M.yaw));
+    inp.thr=clamp((axv(pad,M.thr)+1)/2,0,1);inp.src='RC';
+    if(M.arm.ax>=0){const on=axv(pad,M.arm)>0.3;if(lastArmSw!==null&&on!==lastArmSw)setArmed(on);lastArmSw=on}
+    if(M.mode.ax>=0){const on=axv(pad,M.mode)>0.3;if(lastModeSw!==null&&on!==lastModeSw){cfg.mode=on?'acro':'angle';syncBtns();save()}lastModeSw=on}
+    if(learn){
+      if(!padBase)padBase=[...pad.axes];
+      else for(let i=0;i<pad.axes.length;i++)if(Math.abs(pad.axes[i]-padBase[i])>0.6){
+        cfg.map[learn].ax=i;if(mapUI[learn])mapUI[learn].sel.value=i;learn=null;padBase=null;save();syncLearn();break}
+    }
+    return}
+  lastArmSw=lastModeSw=null;
+  if(touchSeen){
+    let l=null,r=null;for(const t of touches.values()){if(t.side==='L')l=t;else r=t}
+    const R=70;
+    inp.yaw=l?clamp((l.x-l.x0)/R,-1,1):0;
+    const ty=l?clamp(-(l.y-l.y0)/R,-1,1):0;
+    inp.thr=clamp(Math.pow(1/TWR(),2/3)+ty*0.5,0,1);
+    inp.roll=r?clamp((r.x-r.x0)/R,-1,1):0;inp.pitch=r?clamp(-(r.y-r.y0)/R,-1,1):0;inp.src='TOUCH';return}
+  const tgt=(a,b)=>(keys[a]?1:0)-(keys[b]?1:0);
+  const sm=(v,t)=>v+clamp(t-v,-6*dt,6*dt);
+  kb.roll=sm(kb.roll,tgt('ArrowRight','ArrowLeft'));kb.pitch=sm(kb.pitch,tgt('ArrowUp','ArrowDown'));kb.yaw=sm(kb.yaw,tgt('KeyD','KeyA'));
+  kbThr=clamp(kbThr+tgt('KeyW','KeyS')*0.7*dt,0,1);
+  inp.roll=kb.roll;inp.pitch=kb.pitch;inp.yaw=kb.yaw;inp.thr=kbThr;inp.src='KEYS'}
+function setArmed(on){
+  if(on){if(pad&&!AR.on&&inp.thr>0.12){toast('ЗНИЗЬТЕ ГАЗ ПЕРЕД ARM','#ffd166');return}armed=true;toast('ARMED','#7dffb0')}
+  else{armed=false;toast('DISARMED','#e8f1ff')}
+  syncBtns()}
+addEventListener('keydown',e=>{
+  if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+  keys[e.code]=true;
+  if(e.code==='Space'){setArmed(!armed);e.preventDefault()}
+  else if(e.code==='KeyM')toggleMode();
+  else if(e.code==='KeyR')resetDrone();
+  else if(e.code.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keyup',e=>{keys[e.code]=false});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+const cv=$('#view');
+cv.addEventListener('pointerdown',e=>{
+  if(AR.on){if(e.clientX>W-76){AR.drag=e.pointerId;try{cv.setPointerCapture(e.pointerId)}catch(_){}arThrFromY(e.clientY)}return}
+  if(e.pointerType==='mouse')return;touchSeen=true;
+  try{cv.setPointerCapture(e.pointerId)}catch(_){}
+  touches.set(e.pointerId,{side:e.clientX<innerWidth/2?'L':'R',x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY})});
+cv.addEventListener('pointermove',e=>{if(AR.on&&AR.drag===e.pointerId){arThrFromY(e.clientY);return}const t=touches.get(e.pointerId);if(t){t.x=e.clientX;t.y=e.clientY}});
+const endp=e=>{if(AR.drag===e.pointerId)AR.drag=null;touches.delete(e.pointerId)};
+cv.addEventListener('pointerup',endp);cv.addEventListener('pointercancel',endp);
+addEventListener('gamepadconnected',e=>toast('Пульт: '+e.gamepad.id.slice(0,28),'#7dffb0'));
+addEventListener('gamepaddisconnected',()=>toast('Пульт відключено','#ffd166'));
+
+/* ---------- камера та проєкція ---------- */
+let W=0,H=0,DPR=1;const ctx=cv.getContext('2d');
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener('resize',resize);resize();
+const f_px=()=>(W/2)/Math.tan((AR.on?cfg.arFov:cfg.fov)*D2R/2);
+let CX,CY,CZ,F,NEAR=0.2;
+function camSetup(){
+  camP=nosePos();
+  const th=cfg.tilt*D2R,ct=Math.cos(th),st=Math.sin(th),q=drone.q;
+  const X=qrot(q,[1,0,0]),Y=qrot(q,[0,1,0]),Z=qrot(q,[0,0,1]);
+  if(AR.on||cfg.camMode==='thrust'){ // камера зверху рами, дивиться вздовж осі тяги; верх кадру = спинка корпусу
+    const f=(AR.on?0:cfg.camOff)*D2R,cf=Math.cos(f),sf=Math.sin(f);
+    CX=X;CY=add(mul(Z,-cf),mul(Y,sf));CZ=add(mul(Y,cf),mul(Z,sf))}
+  else{CX=X;CY=add(mul(Y,ct),mul(Z,-st));CZ=add(mul(Y,st),mul(Z,ct))}
+  F=f_px()}
+let camP=[0,0,0];
+const toCam=p=>{const r=[p[0]-camP[0],p[1]-camP[1],p[2]-camP[2]];return [dot(CX,r),dot(CY,r),dot(CZ,r)]};
+const proj=c=>[W/2+F*c[0]/c[2],H/2-F*c[1]/c[2]];
+function addSeg(P,a,b,dist){
+  let c0=toCam(a),c1=toCam(b);
+  if(c0[2]<NEAR&&c1[2]<NEAR)return;
+  if(c0[2]<NEAR){const t=(NEAR-c0[2])/(c1[2]-c0[2]);c0=[c0[0]+(c1[0]-c0[0])*t,c0[1]+(c1[1]-c0[1])*t,NEAR]}
+  else if(c1[2]<NEAR){const t=(NEAR-c1[2])/(c0[2]-c1[2]);c1=[c1[0]+(c0[0]-c1[0])*t,c1[1]+(c0[1]-c1[1])*t,NEAR]}
+  const s0=proj(c0),s1=proj(c1);
+  if(Math.abs(s0[0])>1e5||Math.abs(s0[1])>1e5||Math.abs(s1[0])>1e5||Math.abs(s1[1])>1e5)return;
+  const dk=dist/fogK.v,b2=dk<60?0:dk<130?1:dk<220?2:3;P[b2].moveTo(s0[0],s0[1]);P[b2].lineTo(s1[0],s1[1])}
+const mkP=()=>[new Path2D(),new Path2D(),new Path2D(),new Path2D()];
+const FOGA=[.6,.4,.24,.12];
+// ландшафт (фіксований)
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const land=(()=>{const r=mulberry(7),poles=[],boxes=[];
+  for(let i=0;i<70;i++){const a=r()*TAU,d=30+r()*230;poles.push({x:Math.cos(a)*d,z:Math.sin(a)*d,h:5+r()*20})}
+  for(let i=0;i<16;i++){const a=r()*TAU,d=50+r()*200;boxes.push({x:Math.cos(a)*d,z:Math.sin(a)*d,w:6+r()*10,h:8+r()*18,d:6+r()*10})}
+  return{poles,boxes}})();
+function drawWorld(){
+  // небо і земля з горизонтом
+  const u=[CX[1],CY[1],CZ[1]];
+  const n=Math.hypot(u[0],u[1]);
+  let sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#1d3f6e');sky.addColorStop(1,'#a9c4de');
+  let hc=[W/2,H/2],dir=[0,-1];
+  if(n>1e-3){dir=[u[0]/n,-u[1]/n];const s=-u[2]*F/n;hc=[W/2+s*dir[0],H/2+s*dir[1]];
+    sky=ctx.createLinearGradient(hc[0]+dir[0]*H*0.9,hc[1]+dir[1]*H*0.9,hc[0],hc[1]);sky.addColorStop(0,'#1d3f6e');sky.addColorStop(1,'#a9c4de')}
+  ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+  const g=(x,y)=>u[0]*(x-W/2)/F-u[1]*(y-H/2)/F+u[2];
+  const rect=[[0,0],[W,0],[W,H],[0,H]];const poly=[];
+  for(let i=0;i<4;i++){const a=rect[i],b=rect[(i+1)%4],ga=g(a[0],a[1]),gb=g(b[0],b[1]);
+    if(ga<0)poly.push(a);
+    if((ga<0)!==(gb<0)){const t=ga/(ga-gb);poly.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}}
+  if(poly.length>2){
+    let gr;if(n>1e-3){gr=ctx.createLinearGradient(hc[0],hc[1],hc[0]-dir[0]*H*0.8,hc[1]-dir[1]*H*0.8);gr.addColorStop(0,'#6f9168');gr.addColorStop(1,'#2a4630')}else gr='#2a4230';
+    ctx.fillStyle=gr;ctx.beginPath();poly.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fill()}
+  // сітка землі: кілька рівнів кроку з плавним переходом за висотою (щоб відчуття швидкості не стрибало)
+  {const alt=Math.max(1,drone.p[1]);
+   for(let i=0;i<5;i++){
+     const S=20*Math.pow(5,i),ctr=S*2.5,lg=Math.log(alt/ctr)/Math.log(5);
+     let w=1-Math.abs(lg);if(i===0&&lg<0)w=1;if(i===4&&lg>0)w=1;
+     if(w<0.03)continue;
+     fogK.v=S/20;
+     const P=mkP(),E=S*13,CH=S*2,px=Math.floor(drone.p[0]/S)*S,pz=Math.floor(drone.p[2]/S)*S;
+     for(let k=-E;k<=E;k+=S){
+       for(let c=-E;c<E;c+=CH){
+         let p0=[px+c,0,pz+k],p1=[px+c+CH,0,pz+k];addSeg(P,p0,p1,Math.hypot(p0[0]+CH/2-drone.p[0],p0[2]-drone.p[2]));
+         p0=[px+k,0,pz+c];p1=[px+k,0,pz+c+CH];addSeg(P,p0,p1,Math.hypot(p0[0]-drone.p[0],p0[2]+CH/2-drone.p[2]))}}
+     ctx.lineWidth=1;ctx.strokeStyle='#cfe8c8';
+     for(let j=0;j<4;j++){ctx.globalAlpha=Math.min(1,FOGA[j]*1.1)*w;ctx.stroke(P[j])}}
+   ctx.globalAlpha=1}
+  // орієнтири (масштабуються з розміром решітки)
+  const ls=clamp(cfg.gridR/250,1,80);fogK.v=ls;
+  const L=mkP();
+  for(const q of land.poles){const o={x:q.x*ls,z:q.z*ls,h:q.h*ls},w=1.5*ls,d=Math.hypot(o.x-drone.p[0],o.z-drone.p[2]);
+    addSeg(L,[o.x,0,o.z],[o.x,o.h,o.z],d);addSeg(L,[o.x-w,o.h,o.z],[o.x+w,o.h,o.z],d);addSeg(L,[o.x,o.h,o.z-w],[o.x,o.h,o.z+w],d)}
+  for(const q of land.boxes){const o={x:q.x*ls,z:q.z*ls,w:q.w*ls,h:q.h*ls,d:q.d*ls},d=Math.hypot(o.x-drone.p[0],o.z-drone.p[2]),x0=o.x-o.w/2,x1=o.x+o.w/2,z0=o.z-o.d/2,z1=o.z+o.d/2;
+    const v=[[x0,0,z0],[x1,0,z0],[x1,0,z1],[x0,0,z1],[x0,o.h,z0],[x1,o.h,z0],[x1,o.h,z1],[x0,o.h,z1]];
+    for(const[e0,e1]of[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]])addSeg(L,v[e0],v[e1],d)}
+  fogK.v=1;const hp=[[-3,0,-3],[3,0,-3],[3,0,3],[-3,0,3]];for(let i=0;i<4;i++)addSeg(L,hp[i],hp[(i+1)%4],Math.hypot(hp[i][0]-drone.p[0],hp[i][2]-drone.p[2]));
+  ctx.strokeStyle='#e9f3d6';ctx.lineWidth=1.3;
+  for(let i=0;i<4;i++){ctx.globalAlpha=Math.min(1,FOGA[i]*1.3);ctx.stroke(L[i])}
+  ctx.globalAlpha=1;
+  // решітка арени
+  if(cfg.showGrid){
+    const A=mkP(),R=cfg.gridR,Hh=cfg.gridH,seg=(a,b)=>addSeg(A,a,b,0);
+    const ring=(r,y)=>{for(let i=0;i<48;i++){const a0=i/48*TAU,a1=(i+1)/48*TAU;seg([r*Math.cos(a0),y,r*Math.sin(a0)],[r*Math.cos(a1),y,r*Math.sin(a1)])}};
+    if(cfg.gridShape==='cyl'){ring(R,0);ring(R,Hh/2);ring(R,Hh);for(let i=0;i<16;i++){const a=i/16*TAU;seg([R*Math.cos(a),0,R*Math.sin(a)],[R*Math.cos(a),Hh,R*Math.sin(a)])}}
+    else{for(const al of[0,30,60]){const r=R*Math.cos(al*D2R),y=Hh*Math.sin(al*D2R);ring(r,y)}
+      for(let i=0;i<12;i++){const a=i/12*TAU;let prev=null;for(let s=0;s<=10;s++){const al=s/10*Math.PI/2,pt=[R*Math.cos(al)*Math.cos(a),Hh*Math.sin(al),R*Math.cos(al)*Math.sin(a)];if(prev)seg(prev,pt);prev=pt}}}
+    ctx.strokeStyle='#4cc9f0';ctx.lineWidth=1;ctx.globalAlpha=0.5;for(let i=0;i<4;i++)ctx.stroke(A[i]);ctx.globalAlpha=1}
+}
+
+/* ---------- цілі, стрілки, HUD ---------- */
+function txt(s,x,y,color,size,align){ctx.font='bold '+(size||14)+'px ui-monospace,Menlo,Consolas,monospace';ctx.textAlign=align||'left';ctx.textBaseline='middle';
+  ctx.lineJoin='round';ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.65)';ctx.strokeText(s,x,y);ctx.fillStyle=color||'#e8f1ff';ctx.fillText(s,x,y)}
+function drawTargets(now){
+  const arr=targets.map(t=>({t,c:toCam(t.p),d:len(sub(t.p,camP))})).sort((a,b)=>b.d-a.d);
+  let nearest=null;for(const o of arr)if(!nearest||o.d<nearest.d)nearest=o;
+  const blink=Math.floor(now/250)%2===0;
+  for(const o of arr){
+    const t=o.t,T=eff(cfg.types[t.type]),d=o.d,c=o.c,rpx=F*T.R/Math.max(d,0.1);
+    const act=armed&&simT-t.born>5,danger=Math.max(d/T.dlost,act?cfg.minPx/rpx:0),warn=danger>0.8;
+    let visible=false;
+    if(c[2]>NEAR){const s=proj(c);
+      if(s[0]>-rpx&&s[0]<W+rpx&&s[1]>-rpx&&s[1]<H+rpx){
+        if(rpx>=cfg.minPx){visible=true;
+          const al=clamp(1.15-d/T.dlost*0.8,0.35,1);ctx.globalAlpha=al;
+          const col=warn&&blink?'#ffd166':T.color,r=Math.max(rpx,3);
+          ctx.strokeStyle=col;ctx.lineWidth=Math.max(1.5,r*0.1);
+          ctx.fillStyle=col;
+          if(t.type==='balloon'){ctx.globalAlpha=al*0.45;ctx.beginPath();ctx.arc(s[0],s[1],r,0,TAU);ctx.fill();ctx.globalAlpha=al;ctx.beginPath();ctx.arc(s[0],s[1],r,0,TAU);ctx.stroke()}
+          else{ctx.globalAlpha=al*0.16;ctx.beginPath();ctx.arc(s[0],s[1],r,0,TAU);ctx.fill();ctx.globalAlpha=al;ctx.beginPath();ctx.arc(s[0],s[1],r,0,TAU);ctx.stroke()}
+          const tk=r*0.35;ctx.beginPath();
+          for(const[ax,ay]of[[1,0],[-1,0],[0,1],[0,-1]]){ctx.moveTo(s[0]+ax*r*1.15,s[1]+ay*r*1.15);ctx.lineTo(s[0]+ax*(r*1.15+tk),s[1]+ay*(r*1.15+tk))}ctx.stroke();
+          if(t.type==='decoy'){ctx.beginPath();ctx.moveTo(s[0]-r*.5,s[1]-r*.5);ctx.lineTo(s[0]+r*.5,s[1]+r*.5);ctx.moveTo(s[0]+r*.5,s[1]-r*.5);ctx.lineTo(s[0]-r*.5,s[1]+r*.5);ctx.stroke()}
+          else{ctx.beginPath();ctx.arc(s[0],s[1],Math.max(1.5,r*0.08),0,TAU);ctx.fill()}
+          ctx.globalAlpha=al;txt(fmtD(d),s[0],s[1]+r*1.15+tk+10,col,clamp(r*0.45,10,15),'center');
+          {const rh=mul(sub(t.p,camP),1/Math.max(d,0.1)),cl=-dot(sub(t.v,drone.v),rh)*3.6;
+           txt((cl>=0?'збл ':'від ')+Math.abs(cl).toFixed(0)+' км/г',s[0],s[1]+r*1.15+tk+10+clamp(r*0.45,10,15)+3,col,11,'center')}
+          ctx.globalAlpha=1}
+        else if(warn){ctx.strokeStyle=blink?'#ffd166':'#7a6a30';ctx.lineWidth=2;ctx.beginPath();ctx.arc(s[0],s[1],7,0,TAU);ctx.stroke();visible=true}}}
+    if(!visible&&cfg.arrows!=='off'&&(cfg.arrows==='all'||o===nearest)){
+      let ax=c[0],ay=-c[1],n=Math.hypot(ax,ay);if(n<1e-4){ax=0;ay=1;n=1}ax/=n;ay/=n;
+      const mx=W/2-30,my=H/2-30,sc=Math.min(Math.abs(ax)>1e-6?mx/Math.abs(ax):1e9,Math.abs(ay)>1e-6?my/Math.abs(ay):1e9);
+      const x=W/2+ax*sc,y=H/2+ay*sc,col=warn?(blink?'#ffd166':'#8a7430'):T.color;
+      ctx.fillStyle=col;ctx.globalAlpha=0.9;ctx.beginPath();
+      ctx.moveTo(x+ax*13,y+ay*13);ctx.lineTo(x-ax*8-ay*9,y-ay*8+ax*9);ctx.lineTo(x-ax*8+ay*9,y-ay*8-ax*9);ctx.closePath();ctx.fill();ctx.globalAlpha=1;
+      const lx=clamp(x-ax*30,28,W-28),ly=clamp(y-ay*30,16,H-16);
+      txt(fmtD(d)+(warn?' ↗':''),lx,ly,col,12,'center')}
+  }
+}
+function drawEffects(){
+  for(let i=effects.length-1;i>=0;i--){const e=effects[i],age=simT-e.t0;if(age>1.2){effects.splice(i,1);continue}
+    const c=toCam(e.p);if(c[2]<NEAR)continue;const s=proj(c),r=F*e.R/c[2]+age*90;
+    ctx.globalAlpha=1-age/1.2;ctx.strokeStyle=e.color;ctx.lineWidth=3;ctx.beginPath();ctx.arc(s[0],s[1],r,0,TAU);ctx.stroke();
+    txt(e.txt,s[0],s[1]-r-8,e.color,18,'center');ctx.globalAlpha=1}
+}
+function drawHUD(now){
+  // приціл
+  ctx.strokeStyle='rgba(125,255,176,.85)';ctx.lineWidth=1.5;ctx.beginPath();
+  ctx.moveTo(W/2-14,H/2);ctx.lineTo(W/2-5,H/2);ctx.moveTo(W/2+5,H/2);ctx.lineTo(W/2+14,H/2);ctx.moveTo(W/2,H/2-14);ctx.lineTo(W/2,H/2-5);ctx.moveTo(W/2,H/2+5);ctx.lineTo(W/2,H/2+14);ctx.stroke();
+  const m=10;
+  txt('РАХУНОК '+stats.score,m,20+0,'#e8f1ff',15);
+  txt('ВЛУЧ '+stats.hits+'  ПРОМ '+stats.miss+'  ВТРАТ '+stats.lost,m,40,'#b9cbe6',12);
+  {const vv=drone.v,sv=len(vv);if(sv>3){const c=toCam(add(camP,mul(vv,100/sv)));
+    if(c[2]>NEAR){const s=proj(c);if(s[0]>0&&s[0]<W&&s[1]>0&&s[1]<H){ctx.strokeStyle='#7dffb0';ctx.lineWidth=2;ctx.beginPath();ctx.arc(s[0],s[1],7,0,TAU);
+      ctx.moveTo(s[0]-14,s[1]);ctx.lineTo(s[0]-7,s[1]);ctx.moveTo(s[0]+7,s[1]);ctx.lineTo(s[0]+14,s[1]);ctx.moveTo(s[0],s[1]-7);ctx.lineTo(s[0],s[1]-12);ctx.stroke()}}}}
+  const spd=len(drone.v),vy=drone.v[1];
+  if(!AR.on){const fz=qrot(drone.q,[0,0,1]),ux=qrot(drone.q,[0,1,0]);const pd=Math.asin(clamp(fz[1],-1,1))*180/Math.PI;
+   txt('ТАНГ '+(pd<=0?'↓':'↑')+Math.abs(pd).toFixed(0)+'°  Fy '+(TWR()*Math.pow(clamp(inp.thr,0,1),1.5)*Math.max(0,ux[1])).toFixed(1)+'g  ГАЗ '+(inp.thr*100).toFixed(0)+'%',m,H-40,'#9fd0ff',12)}
+  txt('ШВ '+(spd*3.6).toFixed(0)+' км/год   ВИС '+fmtD(Math.max(0,drone.p[1]-HCf()))+' '+(vy<-0.5?'↓':vy>0.5?'↑':'')+Math.abs(vy).toFixed(0)+'м/с',m,H-18,'#e8f1ff',13);
+  txt((AR.on?'AR':cfg.mode==='acro'?'ACRO':'ANGLE')+' · '+(armed?'ARMED':'DISARMED')+' · '+inp.src+(pad&&W>700?' ('+pad.id.slice(0,22)+')':''),W-m,H<500||W>700?H-18:H-40,armed?'#7dffb0':'#ffd166',12,'right');
+  if(!armed&&!crashed)txt('DISARMED — натисніть ARM (Пробіл)',W/2,H-60,'#ffd166',14,'center');
+  if(paused)txt('ПАУЗА (налаштування)',W/2,H/2+40,'#ffd166',16,'center');
+  if(crashed>0)txt('РОЗБИВСЯ',W/2,H/2-40,'#ff5a5a',28,'center');
+  // тости
+  let y=64;for(let i=toasts.length-1;i>=0;i--){const t=toasts[i],age=(now-t.t0)/1000;if(age>3){toasts.splice(i,1);continue}
+    ctx.globalAlpha=clamp(3-age,0,1);txt(t.text,W/2,y,t.color,16,'center');y+=22;ctx.globalAlpha=1}
+  // екранні стіки
+  if(AR.on){
+    const x=W-38,y0=H*0.2,y1=H*0.8,ty=y1-(y1-y0)*AR.thr;
+    ctx.strokeStyle='rgba(180,220,255,.55)';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,y0);ctx.lineTo(x,y1);ctx.stroke();
+    ctx.fillStyle='rgba(125,255,176,.9)';ctx.beginPath();ctx.arc(x,ty,15,0,TAU);ctx.fill();
+    txt('ГАЗ',x,y0-14,'#e8f1ff',12,'center');txt((AR.thr*100).toFixed(0)+'%',x,y1+16,'#e8f1ff',12,'center');
+    if(!AR.ok)txt('чекаю датчики…',W/2,H*0.62,'#ffd166',14,'center');
+    else txt('тяга по осі камери · ⌖ курс',W/2,H-60,'#b9cbe6',12,'center')}
+  if(inp.src==='TOUCH'){for(const t of touches.values()){ctx.strokeStyle='rgba(180,220,255,.5)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(t.x0,t.y0,70,0,TAU);ctx.stroke();ctx.fillStyle='rgba(180,220,255,.35)';ctx.beginPath();ctx.arc(clamp(t.x,t.x0-70,t.x0+70),clamp(t.y,t.y0-70,t.y0+70),22,0,TAU);ctx.fill()}
+    if(!touches.size)txt('ліво: газ/курс · право: нахил',W/2,H-60,'#b9cbe6',12,'center')}
+}
+
+/* ---------- кнопки і панель ---------- */
+const bArm=$('#bArm'),bMode=$('#bMode'),bGear=$('#bGear'),panel=$('#panel');
+function syncBtns(){bAR.className=AR.on?'on':'';bCen.style.display=AR.on?'':'none';bMode.style.display=AR.on?'none':'';
+  bArm.textContent=armed?'DISARM':'ARM';bArm.className=armed?'on':'';bMode.textContent=cfg.mode==='acro'?'ACRO':'ANGLE'}
+function toggleMode(){cfg.mode=cfg.mode==='acro'?'angle':'acro';syncBtns();save()}
+bArm.onclick=()=>setArmed(!armed);bMode.onclick=toggleMode;
+bGear.onclick=()=>{paused=!paused;panel.classList.toggle('open',paused)};
+const h=(tag,props,...kids)=>{const e=document.createElement(tag);for(const k in props||{}){if(k==='class')e.className=props[k];else if(k.startsWith('on'))e[k]=props[k];else e.setAttribute(k,props[k])}for(const c of kids.flat())e.append(c);return e};
+function slider(label,obj,key,min,max,step,fmt){
+  const out=h('output',{},''),inp_=h('input',{type:'range',min,max,step,value:obj[key]});
+  const upd=()=>{out.textContent=(fmt?fmt(obj[key]):obj[key])};upd();
+  inp_.oninput=()=>{obj[key]=+inp_.value;upd();save()};return h('div',{class:'row'},h('label',{},label),inp_,out)}
+function slLog(label,obj,key,min,max,fmt){
+  const lo=Math.log(min),hi=Math.log(max),out=h('output',{},''),
+    inp_=h('input',{type:'range',min:0,max:1000,step:1,value:Math.round(1000*(Math.log(clamp(obj[key],min,max))-lo)/(hi-lo))});
+  const f=fmt||fmtD,upd=()=>{out.textContent=f(obj[key])};upd();
+  inp_.oninput=()=>{let v=Math.exp(lo+(hi-lo)*inp_.value/1000);
+    const st=v<20?0.5:v<100?1:v<1000?5:v<5000?50:100;v=Math.round(v/st)*st;obj[key]=clamp(v,min,max);upd();save()};
+  return h('div',{class:'row'},h('label',{},label),inp_,out)}
+function slKmh(label,obj,key,minK,maxK,step){
+  const out=h('output',{},''),inp_=h('input',{type:'range',min:minK,max:maxK,step:step||5,value:Math.round(obj[key]*3.6)});
+  const upd=()=>{out.textContent=Math.round(obj[key]*3.6)+' км/г'};upd();
+  inp_.oninput=()=>{obj[key]=+inp_.value/3.6;upd();save()};return h('div',{class:'row'},h('label',{},label),inp_,out)}
+function select(label,obj,key,opts,after){
+  const s=h('select',{},opts.map(o=>h('option',{value:o[0]},o[1])));s.value=obj[key];
+  s.onchange=()=>{obj[key]=s.value;save();after&&after()};return h('div',{class:'row sel'},h('label',{},label),s)}
+function check(label,obj,key,after){
+  const c=h('input',{type:'checkbox'});c.checked=!!obj[key];c.onchange=()=>{obj[key]=c.checked;save();after&&after()};
+  return h('div',{class:'row sel'},h('label',{},label),c)}
+function numRow(label,obj,key,step){
+  const n=h('input',{type:'number',step:step||'any',value:obj[key]});n.onchange=()=>{const v=parseFloat(n.value);if(isFinite(v)){obj[key]=v;save()}};
+  return h('div',{class:'row sel'},h('label',{},label),n)}
+const sec=(title,open,...kids)=>{const d=h('details',{},h('summary',{},title),...kids);if(open)d.open=true;return d};
+const learnBtns={};
+function syncLearn(){for(const k in learnBtns)learnBtns[k].textContent=learn===k?'…рух':'вивчити'}
+function buildPanel(){
+  panel.innerHTML='';
+  panel.append(h('div',{class:'btnrow'},h('h2',{style:'flex:1;margin:0'},'Панель оператора'),h('button',{onclick:()=>{paused=false;panel.classList.remove('open')}},'✕ Закрити')));
+  panel.append(h('div',{class:'hint'},'Симуляція стоїть на паузі, поки панель відкрита. Налаштування зберігаються в цьому браузері.'));
+  // пульт
+  const names={roll:'Крен (Ail)',pitch:'Тангаж (Ele)',thr:'Газ (Thr)',yaw:'Курс (Rud)',arm:'ARM-перемикач',mode:'Режим-перемикач'};
+  const mrows=[h('div',{class:'hint',id:'padinfo'},'Пульт не знайдено: підключіть Boxer по USB (режим «USB Joystick / HID») і поворушіть стіки.')];
+  for(const k of Object.keys(names)){
+    const sel=h('select',{},[h('option',{value:-1},'—'),...[0,1,2,3,4,5,6,7].map(i=>h('option',{value:i},'#'+i))]);sel.value=cfg.map[k].ax;
+    sel.onchange=()=>{cfg.map[k].ax=+sel.value;save()};
+    const inv=h('input',{type:'checkbox'});inv.checked=cfg.map[k].inv;inv.onchange=()=>{cfg.map[k].inv=inv.checked;save()};
+    const bar=h('div',{class:'bar'},h('i'));const lb=h('button',{style:'padding:4px 6px;min-height:30px;font-size:11px',onclick:()=>{learn=learn===k?null:k;padBase=null;syncLearn()}},'вивчити');
+    learnBtns[k]=lb;mapUI[k]={sel,bar:bar.firstChild};
+    mrows.push(h('div',{class:'mapr'},h('label',{},names[k]),sel,h('label',{title:'інвертувати'},inv,' ⇅'),bar,lb))}
+  mrows.push(h('div',{class:'hint'},'«Вивчити»: натисніть кнопку й зведіть потрібний стік або перемикач до упору. Перевірте, що стік від себе нахиляє дрон носом вниз, інакше увімкніть ⇅.'));
+  panel.append(sec('Пульт (Radiomaster Boxer)',true,...mrows));
+  panel.append(sec('Фізика дрона',false,
+    select('Режим',cfg,'mode',[['angle','ANGLE (самовирівнювання)'],['acro','ACRO (швидкості)']],syncBtns),
+    slider('Маса дрона, кг',cfg,'massKg',0.3,30,0.1),slider('Макс. тяга (сума моторів), кгс',cfg,'thrustKgf',1,150,0.5),h('div',{class:'hint',id:'twrinfo'},''),slider('Швидкість крен/тангаж °/с',cfg,'rateRP',200,1000,10),
+    slider('Швидкість курсу °/с',cfg,'rateY',100,700,10),slider('Експо',cfg,'expo',0,0.8,0.05),slider('Макс. кут ANGLE °',cfg,'angleMax',20,85,1),slider('Макс. швидкість дрона, км/год',cfg,'vmaxKmh',60,550,10),
+    slider('Вітер м/с',cfg,'wind',0,12,0.5),slider('Пориви м/с',cfg,'gust',0,8,0.5)));
+  panel.append(sec('Геометрія дрона (як на фото)',false,
+    h('div',{class:'hint'},'Торцевий дрон: довгий корпус, 4 мотори внизу на хвості, крила, центр мас ВИЩЕ моторів. Вісь корпусу = вісь тяги = вісь камери.'),
+    slider('Відстань між моторами по діагоналі (плече), м',cfg,'armA',0.08,0.6,0.01),slider('ЦМ вище площини моторів, м',cfg,'motorH',0,1.2,0.05),
+    slider('ЦМ → ніс/камера, м',cfg,'noseL',0.2,1.5,0.05),slider('Площа крил, м²',cfg,'wingS',0,0.6,0.01),slider('ЦТ крил нижче ЦМ, м',cfg,'wingH',0,0.8,0.05),
+    slider('Радіус інерції (поперечний), м',cfg,'kGyr',0.1,0.8,0.01),h('div',{class:'hint',id:'geoinfo'},'')));
+  panel.append(sec('AR-режим (камера телефона)',false,
+    h('div',{class:'hint'},'Кнопка AR: фон — камера телефона, орієнтація дрона = орієнтація телефона (акселерометр/гіроскоп). Камера дивиться вздовж осі тяги, тому дрон летить туди, куди ви цілитесь. Газ — повзунок справа. ⌖ — привʼязати курс.'),
+    slider('Поле зору камери телефона (гориз.), °',cfg,'arFov',30,110,1),slider('Компенсація ваги в AR, %',cfg,'arAssist',0,100,1),
+    h('div',{class:'hint'},'Компенсація ваги — спрощення: частину ваги дрона «знімає» віртуальна підйомна сила, щоб можна було цілитись у горизонт і не падати.')));
+  panel.append(sec('Камера і вигляд',false,
+    slider('FOV °',cfg,'fov',60,150,1),select('Камера',cfg,'camMode',[['thrust','зверху рами, по осі тяги'],['fpv','класична FPV (вперед)']]),slider('Відхил від осі тяги ° до носа',cfg,'camOff',0,90,1),slider('Нахил FPV-камери ° вгору',cfg,'tilt',0,60,1),
+    check('Аналоговий шум/смуги',cfg,'analog',applyAnalog),select('Стрілки до цілей',cfg,'arrows',[['all','усі'],['nearest','найближча'],['off','вимкнено']]),
+    check('Показувати решітку',cfg,'showGrid'),slider('Мін. розмір цілі px (нижче зникає)',cfg,'minPx',1,10,0.5),slider('Час до втрати, с',cfg,'lostT',0.5,8,0.5)));
+  panel.append(sec('Віртуальна решітка',false,
+    select('Форма',cfg,'gridShape',[['dome','купол'],['cyl','циліндр']]),slLog('Радіус решітки',cfg,'gridR',40,20000),slLog('Висота решітки',cfg,'gridH',20,5000),slLog('Мін. відстань спавну',cfg,'minSpawn',1,5000),
+    check('Авто-масштаб цілей під решітку',cfg,'autoScale'),h('div',{class:'hint'},'Для решіток більших за 120 м радіус цілей, відстань втрати й ухилення збільшуються автоматично (інакше далекі цілі стають надто малими й «втрачаються»). Значення в налаштуваннях типів — для решітки 120 м.')));
+  const tp=[check('Підтримувати кількість (авто-спавн)',cfg,'keepCount'),slider('Штраф за втрату',cfg,'lostPenalty',0,30,1),
+    h('div',{class:'btnrow'},h('button',{onclick:()=>{ensureCounts()}},'Сценарій'),h('button',{onclick:()=>{clearAll()}},'Очистити все'),h('button',{onclick:()=>{resetDrone()}},'Скинути дрон'),
+      h('button',{onclick:()=>{stats.score=stats.hits=stats.miss=stats.lost=0}},'Скинути рахунок'))];
+  for(const k in cfg.types){const T=cfg.types[k];
+    const col=h('b',{style:'background:'+T.color});
+    const body=[slider('Кількість',T,'count',0,10,1),slider('Радіус цілі, м',T,'R',0.3,60,0.1),slKmh('Швидкість мін',T,'vmin',0,650),slKmh('Швидкість макс',T,'vmax',0,650),
+      slLog('Висота мін',T,'zmin',1,5000),slLog('Висота макс',T,'zmax',2,5000),slider('Макс. прискорення, м/с²',T,'amax',1,300,1),slLog('Відстань втрати',T,'dlost',60,40000)];
+    if(T.dodge>0)body.push(slLog('Ухилення з відстані',T,'dodge',5,5000),slider('Реакція мін, с',T,'rmin',0.05,1,0.05),slider('Реакція макс, с',T,'rmax',0.1,1.5,0.05));
+    body.push(select('На межі',T,'border',[['stay','лишається'],['flee','втеча']]),
+      h('div',{class:'btnrow'},h('button',{onclick:()=>spawn(k)},'+1 ціль'),h('button',{onclick:()=>{for(let i=targets.length-1;i>=0;i--)if(targets[i].type===k)targets.splice(i,1)}},'Прибрати тип')));
+    tp.push(h('details',{class:'tp'},h('summary',{},col,T.name),...body))}
+  panel.append(sec('Цілі та їхня поведінка',false,...tp));
+  panel.append(h('div',{class:'btnrow'},h('button',{onclick:()=>{cfg=JSON.parse(JSON.stringify(DEF));save();buildPanel();syncBtns();applyAnalog()}},'Скинути налаштування')));
+  panel.append(h('div',{class:'hint'},'Клавіатура: Пробіл ARM · W/S газ · A/D курс · стрілки нахил · M режим · R скинути. Дотик: ліва половина екрана газ і курс, права нахил.'));
+}
+function fitTypes(){
+  const k=Math.max(1,cfg.gridR/DEF.gridR);
+  for(const n in cfg.types){const T=cfg.types[n],D=DEF.types[n];
+    T.R=clamp(+(D.R*Math.pow(k,0.6)).toFixed(1),0.3,60);T.dlost=clamp(Math.round(D.dlost*k),60,40000);
+    if(T.dodge>0)T.dodge=clamp(Math.round(D.dodge*Math.pow(k,0.7)),5,5000);
+    T.zmax=Math.min(T.zmax,Math.max(5,cfg.gridH));T.zmin=Math.min(T.zmin,T.zmax-1)}
+  save()}
+function applyAnalog(){$('#noise').style.display=$('#scan').style.display=(cfg.analog&&!AR.on)?'block':'none';$('#vig').style.display=AR.on?'none':'block'}
+function updatePanelLive(){
+  {const e=document.getElementById('geoinfo');if(e){const I=inertia(),Tm=cfg.thrustKgf*G/4;e.textContent='Інерція: поперечна '+I[0].toFixed(2)+' кг·м², вздовж корпусу '+I[1].toFixed(3)+' кг·м² · тяга мотора до '+Tm.toFixed(0)+' Н · макс. момент ≈ '+(4*cfg.armA*Math.min(Tm,Tm*4/(4*TWR()))*0+ (4*cfg.armA*(cfg.massKg*G/4))).toFixed(1)+' Н·м у висінні'}}
+  {const e=document.getElementById('twrinfo');if(e){const tw=TWR();e.textContent='Тяга/вага '+tw.toFixed(1)+':1 · вага '+(cfg.massKg*G).toFixed(0)+' Н · висіння ≈ '+(100*Math.pow(1/tw,2/3)).toFixed(0)+'% стіку'+(tw<1.2?' · ⚠ не злетить':'')}}
+  if(!panel.classList.contains('open'))return;
+  const pi=$('#padinfo');if(pi)pi.textContent=pad?('Пульт: '+pad.id+' · осей: '+pad.axes.length):'Пульт не знайдено: підключіть Boxer по USB (режим «USB Joystick / HID») і поворушіть стіки.';
+  for(const k in mapUI){const m=cfg.map[k];const v=pad?axv(pad,m):0;mapUI[k].bar.style.left=(50+clamp(v,-1,1)*48)+'%'}
+}
+
+/* ---------- цикл ---------- */
+const nz=$('#noise'),nctx=nz.getContext('2d'),nimg=nctx.createImageData(160,90);let nf=0;
+function drawNoise(){const d=nimg.data;for(let i=0;i<d.length;i+=4){const v=Math.random()*255|0;d[i]=d[i+1]=d[i+2]=v;d[i+3]=255}nctx.putImageData(nimg,0,0)}
+let last=performance.now(),acc=0,ensT=0;
+function frame(now){
+  requestAnimationFrame(frame);
+  let dt=Math.min((now-last)/1000,0.1);last=now;
+  readInput(dt);updatePanelLive();
+  if(AR.on&&AR.ok){if(AR.needCal){AR.yaw0=arHeading();AR.needCal=false}AR.q=arQuat()}
+  if(!paused){
+    acc+=dt;const STEP=1/120;
+    while(acc>=STEP){
+      acc-=STEP;simT+=STEP;
+      if(crashed>0){crashed-=STEP;if(crashed<=0){crashed=0;resetDrone()}}
+      const dPrev=nosePos();stepDrone(STEP);
+      for(const t of targets.slice())updTarget(t,STEP);
+      for(const t of targets.slice())judge(t,dPrev);
+      for(let i=queue.length-1;i>=0;i--)if(queue[i].at<=simT){spawn(queue[i].type);queue.splice(i,1)}
+    }
+    ensT+=dt;if(ensT>1){ensT=0;ensureCounts()}
+  }
+  camSetup();
+  ctx.clearRect(0,0,W,H);
+  if(!(AR.on&&AR.cam))drawWorld();
+  drawTargets(now);drawEffects();drawHUD(now);
+  if(cfg.analog&&!AR.on&&(nf++&1))drawNoise();
+}
+bAR.onclick=()=>{AR.on?disableAR():enableAR()};
+bCen.onclick=()=>{AR.yaw0=arHeading();toast('Курс привʼязано: тут «північ» гри','#7dffb0')};
+buildPanel();syncBtns();applyAnalog();ensureCounts();
+window.__sim={AR,drone,targets,cfg,stats,inp,scr:p=>{const c=toCam(p);return c[2]>0?proj(c):null},get armed(){return armed},setArmed:v=>{armed=v},step:stepDrone,spawn,clearAll,get simT(){return simT}};
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
