@@ -127,7 +127,7 @@ window.addEventListener('resize', resize); resize();
 /* ---------- стан ---------- */
 const S = {
   started: false, paused: true, camOn: false,
-  hits: 0, level: 1, best: 0, camH: 1.1, spd: 1, dist: 9, calAdj: 0, sound: true,
+  hits: 0, level: 1, spawnT: 0, best: 0, camH: 1.1, spd: 1, dist: 9, calAdj: 0, sound: true,
   time: 0, play: 0, lastThrow: -1, id: 1, breaks: 0, hintOff: false,
   elves: [], balls: [], parts: [], texts: [], splats: [], flakes: [],
   yaw: 0, pitch: -0.35, gridUntil: 4
@@ -228,12 +228,14 @@ function spawnElf(initial) {
   const sc = rnd(0.9, 1.15);
   S.elves.push({
     id: S.id++, e: Math.sin(ang) * dist, n: Math.cos(ang) * dist,
-    speed: rnd(0.9, 1.4), phase: rnd(0, TAU), wob: rnd(0, TAU), wobAmp: rnd(0.2, 0.7),
+    speed: rnd(0.5, 0.75), phase: rnd(0, TAU), wob: rnd(0, TAU), wobAmp: rnd(0.2, 0.7),
     kind: gn ? 1 : 0, pal: (Math.random() * PALS.length) | 0, scale: sc, hh: (gn ? 0.55 : 0.65) * sc,
     state: 'run', t: 0, age: 0, puff: rnd(0, 0.2), seed: Math.random() * 1000
   });
 }
-function elfSpeedMul() { return S.spd * (1 + Math.min(0.5, S.hits * 0.02)); }
+// швидкість і кількість ельфів ростуть із рівнем (рівень = кожні 10 влучань)
+function elfSpeedMul() { return S.spd * Math.min(2.2, 1 + 0.18 * (S.level - 1)); }
+function targetElves() { return Math.min(MAXE, 1 + S.level + (S.hits % 10 >= 5 ? 1 : 0)); }
 
 function burst(e, n, u, kind, count, snowOnly) {
   for (let i = 0; i < count && S.parts.length < 500; i++) {
@@ -297,11 +299,9 @@ function onHit(el, bx, by, bu) {
   burst(el.e, el.n, -S.camH + 0.5 * el.hh, 'confetti', 18);
   if (proj(el.e, el.n, -S.camH + el.hh + 0.1)) text(P.x, P.y, pick(['Ура!', 'Бах!', 'Влучив!', 'Супер!', 'Ха-ха!', 'Є!', 'Класно!']), pick(['#fff6a8', '#9ff0ff', '#ffb3d9', '#c8ffb0']), 34);
   sfx.hit(); buzz(25);
-  // чим більше влучань — тим більше ельфів
-  for (let i = 0; i < 2; i++) spawnElf(false);
   if (S.hits % 10 === 0) {
     S.level++; sfx.level();
-    banner('🎉 Рівень ' + S.level + '!\nЩе більше ельфів!', 2200);
+    banner('🎉 Рівень ' + S.level + '!\nЕльфів більше, і вони швидші!', 2400);
     for (let i = 0; i < 4; i++) burst(rnd(-2, 2), rnd(2, 5), rnd(-0.5, 1.5), 'confetti', 20);
   }
   if (S.hits > S.best) { S.best = S.hits; try { localStorage.setItem('elfBest', S.best); } catch (e) {} }
@@ -311,7 +311,7 @@ function tickle(el) {
   burst(el.e, el.n, -S.camH + 0.5 * el.hh, 'confetti', 14);
   text(W / 2, H * 0.62, 'Хі-хі! 🎁', '#ffe58a', 38);
   sfx.tickle(); buzz(40);
-  el.dead = true; spawnElf(false);
+  el.dead = true;
 }
 function updHud() {
   $('hudScore').textContent = '⛄ ' + S.hits;
@@ -343,7 +343,8 @@ function update(dt) {
     if (dd < 0.35 && dd > 0.001) { const k = (0.35 - dd) * 0.5 * Math.min(1, dt * 8) / dd; a.e -= dx * k; a.n -= dy * k; b.e += dx * k; b.n += dy * k; }
   }
   S.elves = S.elves.filter(e => !e.dead);
-  while (S.elves.length < 3 && S.elves.length < MAXE) spawnElf(false);
+  S.spawnT -= dt;
+  if (S.spawnT <= 0 && S.elves.filter(e => e.state === 'run').length < targetElves()) { spawnElf(false); S.spawnT = 1.2; }
 
   for (const b of S.balls) {
     b.age += dt; b.vu -= G * dt; b.e += b.ve * dt; b.n += b.vn * dt; b.u += b.vu * dt;
@@ -665,7 +666,7 @@ function endCalib(apply) {
 function resetGame() {
   S.hits = 0; S.level = 1; S.play = 0; S.breaks = 0; S.elves = []; S.balls = []; S.parts = []; S.texts = []; S.splats = []; S.gridUntil = S.time + 4;
   updCam0();
-  for (let i = 0; i < 3; i++) spawnElf(true);
+  S.spawnT = 3; spawnElf(true);
   updHud();
 }
 function updCam0() { updateCam(); }
