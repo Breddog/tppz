@@ -93,6 +93,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1a33;color:#fff;fon
       <div class="seg" id="distSeg"><button data-d="6">6 м</button><button data-d="9" class="on">9 м</button><button data-d="14">14 м</button></div></div>
     <div class="row" id="occRow" hidden><div>Ховати за меблями<div class="sub" id="occSub">Карта глибини ARCore</div></div><div class="seg"><button id="occBtn" class="on">Так</button></div></div>
     <div class="row"><div>Звуки</div><div class="seg"><button id="sndBtn" class="on">🔊</button></div></div>
+    <div class="row" id="adRow" hidden><div>Реклама<div class="sub" id="adStatus"></div></div></div>
     <div class="row"><div>Музика</div><div class="seg"><button id="musBtn" class="on">🎵</button></div></div>
     <button class="big gray" id="btnBoard2">🏆 Рекорди</button>
     <button class="big alt" id="btnResume">▶ Продовжити</button>
@@ -132,15 +133,15 @@ const pick = a => a[(Math.random() * a.length) | 0];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 /* ---------- екран ---------- */
-let W = 0, H = 0, DPR = 1, FOC = 600;
+let W = 0, H = 0, DPR = 1, FOC = 600, RS = 1;
 function resize() {
-  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  DPR = Math.min(window.devicePixelRatio || 1, 1.5) * RS;
   W = window.innerWidth; H = window.innerHeight;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   const fovY = (H >= W ? 62 : 46) * D;      // вертикальний кут огляду камери
   FOC = (H / 2) / Math.tan(fovY / 2);
 }
-window.addEventListener('resize', resize); resize();
+window.addEventListener('resize', resize); window.addEventListener('orientationchange', () => setTimeout(resize, 120)); resize();
 
 /* ---------- стан ---------- */
 const S = {
@@ -311,7 +312,7 @@ const SND = (() => {
     game_over(d, t) { [[67, 0], [64, 0.3], [60, 0.6], [55, 0.9]].forEach(([n, dt]) => { tone(d, 'triangle', midi(n), null, t + dt, 0.5, 0.3); }); tone(d, 'sine', midi(43), null, t + 0.9, 1.2, 0.35); },
     click(d, t) { tone(d, 'sine', 900, 1200, t, 0.05, 0.2); }
   };
-  const LIMIT = { step_elf: 0.07, step_snowman: 0.08, step_bear: 0.1, step_krampus: 0.1, step_santa: 0.1, plane: 0.25, sled: 0.3, penguin: 0.3, chute: 0.3, throw: 0.05, hit: 0.03, turret_shot: 0.06 };
+  const LIMIT = { step_elf: 0.07, step_snowman: 0.08, step_bear: 0.1, step_krampus: 0.1, step_santa: 0.1, plane: 0.25, sled: 0.3, penguin: 0.3, chute: 0.3, throw: 0.05, hit: 0.07, turret_shot: 0.1 };
   const TRIM = { step_elf: 8, step_snowman: 3, step_bear: 1.6, step_krampus: 4, step_santa: 2.6, plane: 2.5, sled: 1.3, penguin: 3, chute: 5, whoosh: 2, throw: 5, throw_big: 4, burst: 2.5, laser: 2.6, turret_shot: 3, turret_on: 0.9, turret_off: 1.3, bucket: 1, freeze: 1.2, unfreeze: 1.2, cape: 1.2, bounce: 2.6, hit: 3, die_elf: 2.2, die_snowman: 3, die_split: 1, die_penguin: 2, die_bear: 1.8, die_krampus: 1.6, die_santa: 1, token_spawn: 2.5, pickup: 0.8, nuke_pickup: 0.7, nuke: 0.8, level_up: 0.7, life_lost: 1.8, game_over: 0.7, click: 6 };
   function play(name, o) {
     if (!ctx || !S[name]) return; o = o || {}; const tn = now(); if (LIMIT[name] && tn - (lastPlay[name] || -9) < LIMIT[name]) return; lastPlay[name] = tn;
@@ -408,7 +409,7 @@ function startLevel(L, first) {
   else if (L % 3 === 0 && L > 1) msg += '\nНападників більше!';
   const nt = Object.keys(TK_UNLOCK).filter(k => TK_UNLOCK[k] === L);
   if (nt.length) { msg += '\nНовий жетон: ' + nt.map(k => TOKENS[k].name).join(', '); S.forceTk = nt[0]; S.tokT = Math.min(S.tokT, 5); }
-  if (L === 4 && AD.on()) msg += '\nЗ’явилась кріо-турель за рекламу!';
+  if (L === 2 && AD.on()) msg += '\nКріо-турель — за перегляд реклами!';
   if (!first) SND.play('level_up');
   banner(msg, 2600);
   updHud();
@@ -518,7 +519,7 @@ function shoot(sx, sy, big, spread, quiet, ice) {
   const o = origin(), d = aimDir(o, sx, sy, true);
   if (spread) { d[0] += rnd(-spread, spread) * 3; d[1] += rnd(-spread, spread) * 3; d[2] += rnd(-spread, spread) * 3; }
   const l = Math.hypot(d[0], d[1], d[2]) || 1, v = big ? BALL_V * 0.9 : ice ? BALL_V * 1.25 : BALL_V;
-  S.balls.push({ e: o[0], n: o[1], u: o[2], ve: d[0] / l * v, vn: d[1] / l * v, vu: d[2] / l * v, age: 0, big: !!big, ice: !!ice, dmg: ice ? Math.min(0.85, 0.35 + 0.05 * S.level) : 1 });
+  S.balls.push({ e: o[0], n: o[1], u: o[2], ve: d[0] / l * v, vn: d[1] / l * v, vu: d[2] / l * v, age: 0, big: !!big, ice: !!ice, dmg: ice ? Math.min(0.85, 0.45 + 0.04 * S.level) : 1 });
   if (!quiet) SND.play(big ? 'throw_big' : 'throw');
 }
 function fireLaser(sx, sy) {
@@ -543,7 +544,7 @@ function hideHint() { if (!S.hintOff) { S.hintOff = true; $('hint').style.opacit
 
 function hitEnemy(el, dmg, bx, by, bu) {
   if (el.state !== 'run') return;
-  el.hp -= dmg; burst(bx, by, bu, 'snow', 10, true);
+  el.hp -= dmg; burst(bx, by, bu, 'snow', dmg < 1 ? 2 : 10, true);
   if (el.hp > 0) {
     el.hurt = 0.35; SND.play('hit', sndAt(el)); if (dmg >= 1) buzz(15);
     if ((dmg >= 1 || Math.random() < 0.12) && proj(el.e, el.n, topU(el))) text(P.x, P.y, pick(['Ой!', 'Хух!', 'Бам!']), '#ffd9a8', 30);
@@ -660,7 +661,7 @@ function loseTurret() { if (!S.turret) return; S.turret = false; S.hold = null; 
 function revive() {
   S.revived = true; S.lives = 2; S.over = false;
   for (const el of S.elves) if (!el.dead) { el.dead = true; S.lv.resolved++; burst(el.e, el.n, ctr(el), 'snow', 12, true); }
-  S.queue.length = 0; S.cape = { t: 6, hits: 3 }; if (S.level >= 4) giveTurret();
+  S.queue.length = 0; S.cape = { t: 6, hits: 3 }; giveTurret();
   $('over').hidden = true; S.paused = false; if (S.music) SND.music(true);
   SND.play('level_up'); text(W / 2, H * 0.4, 'ПРОДОВЖУЄМО!', '#8dffb0', 40); updHud();
 }
@@ -746,7 +747,7 @@ function update(dt) {
   // черга пострілів
   if (S.turret && S.hold && !(S.hold.drag && drag && drag.moved)) throwBall(S.hold.x, S.hold.y);
   S.offerT -= dt;
-  if (S.offerT <= 0) { S.offerT = 0.5; $('btnTurret').hidden = !(AD.on() && !S.turret && !S.over && !S.paused && S.level >= 4 && Date.now() - AD.last > 120000 && AD.ready('rewarded')); }
+  if (S.offerT <= 0) { S.offerT = 0.5; $('btnTurret').hidden = !(AD.on() && !S.turret && !S.over && !S.paused && S.level >= 2 && Date.now() - AD.last > 120000 && AD.ready('rewarded')); }
   $('btnThrow').style.opacity = S.turret ? 0 : 1;
   for (const q of S.queue) { q.t -= dt; if (q.t <= 0) { q.done = true; shoot(q.sx, q.sy, false, q.spread, true); SND.play('throw'); } }
   S.queue = S.queue.filter(q => !q.done);
@@ -834,12 +835,18 @@ const SCN = (() => {
   for (let i = 0; i < 6; i++) add('gifts', rn() * 360, 8 + rn() * 5, 1);
   const peaks = [], spark = [], drift = [];
   for (let i = 0; i < 36; i++) peaks.push({ ang: i * 10 + rn() * 8, h: 10 + rn() * 14, w: 12 + rn() * 12 });
-  for (let i = 0; i < 160; i++) { const g = rn() * TAU, r = 1.5 + rn() * 28; spark.push({ e: Math.sin(g) * r, n: Math.cos(g) * r, ph: rn() * 6.28 }); }
+  for (let i = 0; i < 90; i++) { const g = rn() * TAU, r = 1.5 + rn() * 28; spark.push({ e: Math.sin(g) * r, n: Math.cos(g) * r, ph: rn() * 6.28 }); }
   for (let i = 0; i < 40; i++) { const g = rn() * TAU, r = 3 + rn() * 40; drift.push({ e: Math.sin(g) * r, n: Math.cos(g) * r, w: 2 + rn() * 4 }); }
   return { a, peaks, spark, drift };
 })();
 const starPath = (c, r, k) => { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * (k || 0.45) : r; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); };
-const glow = (c, x, y, r, col, a) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(255,255,255,0)'); c.globalAlpha *= a; c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.globalAlpha /= a; };
+let SCN_LOD = false;
+const GLC = {};
+const glow = (c, x, y, r, col, a) => {
+  if (SCN_LOD) return;
+  let t = GLC[col]; if (!t) { t = GLC[col] = document.createElement('canvas'); t.width = t.height = 64; const g = t.getContext('2d'), rg = g.createRadialGradient(32, 32, 0, 32, 32, 32); rg.addColorStop(0, col); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(0, 0, 64, 64); }
+  const o = c.globalAlpha; c.globalAlpha = o * a; c.drawImage(t, x - r, y - r, r * 2, r * 2); c.globalAlpha = o;
+};
 function scnTree(o) {
   const c = ctx, h = o.h, t = S.time;
   c.fillStyle = 'rgba(60,110,190,.22)'; c.beginPath(); c.ellipse(0, 0, h * 0.4, h * 0.07, 0, 0, TAU); c.fill();
@@ -940,7 +947,7 @@ function drawDemoBg() {
   g.addColorStop(0, '#1740a0'); g.addColorStop(0.5, '#3a86e0'); g.addColorStop(0.82, '#8fd3ff'); g.addColorStop(1, '#ffeccc');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   // сяйво
-  const AU = 90;
+  const AU = 40;
   const pts = [];
   for (let i = 0; i <= AU; i++) {
     const a = i / AU * TAU, e = Math.sin(a) * 75, n = Math.cos(a) * 75, u0 = 20 + 6 * Math.sin(a * 3 + t * 0.3), u1 = u0 + 16 + 9 * Math.sin(a * 5 - t * 0.5);
@@ -980,9 +987,11 @@ function drawDemoBg() {
   scnList.sort((a, b) => b.z - a.z);
   for (const it of scnList) {
     const sc = FOC / it.z; if (it.x < -sc * 8 || it.x > W + sc * 8 || sc < 3) continue;
+    SCN_LOD = it.z > 24;
     ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(cam.roll); ctx.scale(sc, sc); ctx.globalAlpha = clamp(1.25 - it.z / 70, 0.6, 1);
     SCN_DRAW[it.o.type](it.o); ctx.restore();
   }
+  SCN_LOD = false;
   ctx.globalAlpha = 1;
   ctx.globalAlpha = 1;
 }
@@ -1430,7 +1439,29 @@ function drawEnemy(c, el, hpx) {
     default: return drawElf(c, el, hpx);
   }
 }
-const fzc = document.createElement('canvas'), fzx = fzc.getContext('2d');
+const SPR = new Map(), SPT = 160, NF2 = 8;
+// кожен кадр анімації малюється один раз у маленьку «плитку», далі лише drawImage
+function spr2d(el, frozen) {
+  const f = (((el.phase / TAU) % 1 + 1) % 1 * NF2) | 0, hit = el.state === 'hit' && (el.type === 'elf' || el.type === 'plane');
+  const key = el.type + '|' + el.kind + '|' + el.pal + '|' + f + '|' + (hit ? 1 : 0) + (frozen ? 'f' : '');
+  let t = SPR.get(key); if (t) return t;
+  if (SPR.size > 300) SPR.clear();
+  const bb = el.T.bb, w = bb[2] - bb[0], h = bb[3] - bb[1], sc = Math.min((SPT - 10) / w, (SPT - 10) / h), cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2;
+  const cvs = document.createElement('canvas'); cvs.width = cvs.height = SPT; const g = cvs.getContext('2d');
+  const tp = el.type === 'mini' ? 'snow' : el.type, tx = SPT / 2 - cx * sc, ty = SPT / 2 - cy * sc;
+  g.translate(tx, ty);
+  drawEnemy(g, { type: tp, T: el.T, kind: el.kind, pal: el.pal, phase: f * TAU / NF2, wob: 0, seed: 1.7, state: hit ? 'hit' : 'run', t: 0, split: tp === 'split' }, sc);
+  if (frozen) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(110,200,255,.55)'; g.fillRect(0, 0, SPT, SPT); }
+  t = { cv: cvs, tx, ty, sc }; SPR.set(key, t); return t;
+}
+const BSP = {};
+function ballSpr(kind) {
+  if (BSP[kind]) return BSP[kind];
+  const c = document.createElement('canvas'); c.width = c.height = 68; const g = c.getContext('2d'), gr = g.createRadialGradient(24, 24, 4, 34, 34, 32);
+  gr.addColorStop(0, '#fff'); gr.addColorStop(0.7, kind === 'ice' ? '#b8f4ff' : '#e4f3ff'); gr.addColorStop(1, kind === 'ice' ? '#3fd0ff' : '#9ccfff');
+  g.fillStyle = gr; g.beginPath(); g.arc(34, 34, 32, 0, TAU); g.fill(); g.strokeStyle = 'rgba(40,90,160,.5)'; g.lineWidth = 3; g.stroke();
+  return BSP[kind] = c;
+}
 
 /* ---------- кадр ---------- */
 const items = [];
@@ -1460,20 +1491,14 @@ function drawWorld2D() {
       ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(cam.roll + el.spin * (el.T.air ? 1 : 0.6));
       ctx.globalAlpha = planeAlpha(el);
       ctx.scale((el.flip ? -1 : 1) * el.sx * pulse, pulse); if (el.tilt) ctx.rotate(-el.tilt);
-      if (el.frozen > 0 && hpx < 260) {
-        const R = Math.ceil(hpx * 1.5 + 10); fzc.width = R * 2; fzc.height = R * 2;
-        fzx.save(); fzx.translate(R, R); drawEnemy(fzx, el, hpx); fzx.restore();
-        fzx.globalCompositeOperation = 'source-atop'; fzx.fillStyle = 'rgba(110,200,255,.55)'; fzx.fillRect(0, 0, R * 2, R * 2); fzx.globalCompositeOperation = 'source-over';
-        ctx.drawImage(fzc, -R, -R);
-      } else drawEnemy(ctx, el, hpx);
+      if (hpx <= SPT * 0.95) { const t = spr2d(el, el.frozen > 0), k = hpx / t.sc; ctx.scale(k, k); ctx.drawImage(t.cv, -t.tx, -t.ty); }
+      else drawEnemy(ctx, el, hpx);
       ctx.restore(); ctx.globalAlpha = 1;
     } else if (it.tk) {
       const r = Math.max(14, FOC * 0.24 / it.z); ctx.save(); ctx.translate(it.x, it.y + Math.sin(S.time * 2 + it.tk.ph) * r * 0.1); drawToken(ctx, it.tk.type, S.time + it.tk.ph, r); ctx.restore();
     } else {
-      const r = Math.max(5, FOC * (it.b.big ? 0.3 : it.b.ice ? 0.08 : 0.11) / it.z), g = ctx.createRadialGradient(it.x - r * 0.3, it.y - r * 0.3, r * 0.1, it.x, it.y, r);
-      g.addColorStop(0, '#fff'); g.addColorStop(0.7, it.b.ice ? '#b8f4ff' : '#e4f3ff'); g.addColorStop(1, it.b.ice ? '#3fd0ff' : '#9ccfff');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(it.x, it.y, r, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(40,90,160,.5)'; ctx.lineWidth = 1.5; ctx.stroke();
+      const r = Math.max(5, FOC * (it.b.big ? 0.3 : it.b.ice ? 0.08 : 0.11) / it.z), d = r * 68 / 32;
+      ctx.drawImage(ballSpr(it.b.ice ? 'ice' : 'n'), it.x - d / 2, it.y - d / 2, d, d);
     }
   }
 
@@ -1488,9 +1513,11 @@ function drawWorld2D() {
   ctx.globalAlpha = 1;
 }
 
+const VGC = {};
 function vig(col, a) {
-  const R = Math.hypot(W, H) / 2, g = ctx.createRadialGradient(W / 2, H / 2, R * 0.45, W / 2, H / 2, R);
-  g.addColorStop(0, 'rgba(' + col + ',0)'); g.addColorStop(1, 'rgba(' + col + ',' + a + ')'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const key = col + '|' + W + '|' + H; let g = VGC[key];
+  if (!g) { const R = Math.hypot(W, H) / 2; g = VGC[key] = ctx.createRadialGradient(W / 2, H / 2, R * 0.45, W / 2, H / 2, R); g.addColorStop(0, 'rgba(' + col + ',0)'); g.addColorStop(1, 'rgba(' + col + ',1)'); }
+  ctx.globalAlpha = a; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
 }
 function drawFx() {
   // лазер
@@ -1553,8 +1580,7 @@ function drawTurret() {
   if (fire) {
     for (const [x, y, ph] of [[166, 414, 0], [190, 410, 0.7], [214, 416, 1.4]]) {
       const a = Math.abs(Math.sin(t * 30 + ph)), r = 4 + 9 * a;
-      const g = c.createRadialGradient(x, y, 0, x, y, r * 1.8); g.addColorStop(0, 'rgba(234,255,255,1)'); g.addColorStop(1, 'rgba(94,224,255,0)');
-      c.globalAlpha = 0.5 + 0.5 * a; c.fillStyle = g; c.beginPath(); c.arc(x, y, r * 1.8, 0, TAU); c.fill();
+      glow(c, x, y, r * 1.8, 'rgba(210,250,255,1)', 0.5 + 0.5 * a);
     }
     c.globalAlpha = 1; c.strokeStyle = '#bff3ff'; c.lineWidth = 2; c.setLineDash([4, 3]); c.lineDashOffset = -t * 60;
     c.beginPath(); [[174, 470], [180, 462], [184, 470], [190, 460], [196, 470], [202, 462], [206, 470]].forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); c.setLineDash([]);
@@ -1568,7 +1594,7 @@ function drawOverlay() {
   drawFx();
   if (S.started && S.turret) drawTurret();
   // сніг із неба
-  if (S.flakes.length) { ctx.fillStyle = 'rgba(255,255,255,.85)'; for (const f of S.flakes) { ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, TAU); ctx.fill(); } }
+  if (S.flakes.length) { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.beginPath(); for (const f of S.flakes) { ctx.moveTo(f.x + f.r, f.y); ctx.arc(f.x, f.y, f.r, 0, TAU); } ctx.fill(); }
 
   if (S.started) {
     // стрілки: де ельфи за межами екрана
@@ -1609,10 +1635,20 @@ function drawOverlay() {
 }
 
 let last = 0;
+// автоматично знижуємо роздільну здатність полотна, якщо гра «підлагує», і повертаємо, коли стало легко
+let ftEma = 16.7, rsCool = 2000, rsGood = 0;
+function adaptRes(ms) {
+  if (!(ms > 0) || ms > 250 || !S.started || S.paused) return;
+  ftEma += (ms - ftEma) * 0.06; rsCool -= ms;
+  if (rsCool > 0) return;
+  if (ftEma > 27 && RS > 0.55) { RS = Math.max(0.55, RS - 0.15); resize(); rsCool = 2500; rsGood = 0; }
+  else if (ftEma < 19 && RS < 1) { rsGood += ms; if (rsGood > 8000) { RS = Math.min(1, RS + 0.1); resize(); rsGood = 0; rsCool = 3000; } }
+  else rsGood = 0;
+}
 function frame(ts) {
   requestAnimationFrame(frame);
   if (S.xr) return;
-  const dt = Math.min(0.05, (ts - last) / 1000 || 0.016); last = ts;
+  const ms = ts - last, dt = Math.min(0.05, ms / 1000 || 0.016); last = ts; adaptRes(ms);
   if (S.started && !S.paused) update(dt); else S.time += S.started ? 0 : dt;
   render();
 }
@@ -1980,7 +2016,7 @@ $('btnTurret').addEventListener('click', () => {
 $('btnStart').addEventListener('click', () => start(true));
 $('btnDemo').addEventListener('click', () => start(false));
 
-function openSettings(open) { $('settings').hidden = !open; S.paused = open || !S.started || S.calib || S.over; if (S.started && !S.over) SND.music(!open); }
+function openSettings(open) { $('settings').hidden = !open; if (open && AD.on()) { $('adRow').hidden = false; try { $('adStatus').textContent = window.AndroidAds.status(); } catch (e) { $('adStatus').textContent = 'немає даних'; } } S.paused = open || !S.started || S.calib || S.over; if (S.started && !S.over) SND.music(!open); }
 $('btnSettings').addEventListener('click', () => openSettings(true));
 $('calOk').addEventListener('click', () => { if (S.xr || calDepth() / D >= 8) endCalib(true); });
 $('cMinus').addEventListener('click', () => { S.calAdj = Math.round((S.calAdj - 0.1) * 10) / 10; });
