@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="uk">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b1a33">
-<title>Новорічна сніжкова битва (тест)</title>
+<title>Snowball Fight: New Year Showdown</title>
 <style>
 :root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -62,62 +62,62 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1a33;color:#fff;fon
 <div class="hud" id="hud" hidden>
   <div class="col">
     <div class="pill" id="hudScore">⛄ 0</div>
-    <div class="pill small" id="hudLevel">Рівень 1</div>
+    <div class="pill small" id="hudLevel">Level 1</div>
   </div>
   <div class="col r">
-    <div style="display:flex;gap:8px"><button class="gear" id="btnCalHud" aria-label="Калібрувати підлогу">📐</button><button class="gear" id="btnSettings" aria-label="Налаштування">⚙️</button></div>
+    <div style="display:flex;gap:8px"><button class="gear" id="btnCalHud" aria-label="Calibrate floor">📐</button><button class="gear" id="btnSettings" aria-label="Settings">⚙️</button></div>
     <div class="pill small" id="hudElves">❤️❤️❤️</div>
   </div>
 </div>
 <div class="chips" id="chips"></div>
-<div id="hint" hidden>Торкнись екрана — кидай сніжки! ❄️</div>
+<div id="hint" hidden>Tap the screen to throw snowballs! ❄️</div>
 <div id="banner"></div>
 <div id="calib" class="calib" hidden>
-  <div>🎯 <span id="calMsg">Наведи приціл на підлогу за 2 кроки від себе</span><div class="sub">Висота телефона ≈ <b id="calVal">1.0</b> м · сітка має лежати на підлозі</div></div>
-  <div class="step" style="justify-content:center;margin-top:8px"><button id="cMinus">−</button><span class="sub">підігнати</span><button id="cPlus">+</button></div>
-  <button class="big" id="calOk">✔ Це підлога</button>
-  <button class="big gray" id="calSkip">Пропустити</button>
+  <div>🎯 <span id="calMsg">Aim at the floor about 2 steps ahead</span><div class="sub">Phone height ≈ <b id="calVal">1.0</b> m · the grid should lie on the floor</div></div>
+  <div class="step" style="justify-content:center;margin-top:8px"><button id="cMinus">−</button><span class="sub">adjust</span><button id="cPlus">+</button></div>
+  <button class="big" id="calOk">✔ That's the floor</button>
+  <button class="big gray" id="calSkip">Skip</button>
 </div>
-<button id="btnThrow" hidden aria-label="Кинути сніжку">❄️</button>
-<button id="btnTurret" class="big gold" hidden>📺 Кріо-турель</button>
+<button id="btnThrow" hidden aria-label="Throw snowball">❄️</button>
+<button id="btnTurret" class="big gold" hidden>📺 Cryo Turret</button>
 <div id="over" class="overlay" hidden><div class="card" id="overCard"></div></div>
 <div id="settings" class="overlay" hidden>
   <div class="card">
-    <h1>⚙️ Налаштування</h1>
-    <div class="row" style="display:none"><div>Висота телефона над підлогою<div class="sub">Підбери так, щоб сітка лежала на підлозі</div></div>
-      <div class="step"><button id="hMinus">−</button><b id="hVal">1.1 м</b><button id="hPlus">+</button></div></div>
-    <div class="row"><div>Швидкість нападників</div>
-      <div class="seg" id="spdSeg"><button data-s="0.7">Тихо</button><button data-s="1" class="on">Звичайно</button><button data-s="1.4">Швидко</button></div></div>
-    <button class="big alt" id="btnCal">🎯 Калібрувати підлогу</button>
-    <div class="row"><div>Де з'являються нападники<div class="sub">Відстань від гравця</div></div>
-      <div class="seg" id="distSeg"><button data-d="6">6 м</button><button data-d="9" class="on">9 м</button><button data-d="14">14 м</button></div></div>
-    <div class="row" id="occRow" hidden><div>Ховати за меблями<div class="sub" id="occSub">Карта глибини ARCore</div></div><div class="seg"><button id="occBtn" class="on">Так</button></div></div>
-    <div class="row"><div>Звуки</div><div class="seg"><button id="sndBtn" class="on">🔊</button></div></div>
-    <div class="row" id="adRow" hidden><div>Реклама<div class="sub" id="adStatus"></div></div></div>
-    <div class="row"><div>Музика</div><div class="seg"><button id="musBtn" class="on">🎵</button></div></div>
-    <button class="big gray" id="btnBoard2">🏆 Рекорди</button>
-    <button class="big alt" id="btnResume">▶ Продовжити</button>
-    <button class="big gray" id="btnRestart">↺ Почати заново</button>
+    <h1>⚙️ Settings</h1>
+    <div class="row" style="display:none"><div>Phone height above floor<div class="sub">Adjust so the grid lies on the floor</div></div>
+      <div class="step"><button id="hMinus">−</button><b id="hVal">1.1 m</b><button id="hPlus">+</button></div></div>
+    <div class="row"><div>Attacker speed</div>
+      <div class="seg" id="spdSeg"><button data-s="0.7">Slow</button><button data-s="1" class="on">Normal</button><button data-s="1.4">Fast</button></div></div>
+    <button class="big alt" id="btnCal">🎯 Calibrate floor</button>
+    <div class="row"><div>Attacker spawn distance<div class="sub">Distance from the player</div></div>
+      <div class="seg" id="distSeg"><button data-d="6">6 m</button><button data-d="9" class="on">9 m</button><button data-d="14">14 m</button></div></div>
+    <div class="row" id="occRow" hidden><div>Hide behind furniture<div class="sub" id="occSub">ARCore depth map</div></div><div class="seg"><button id="occBtn" class="on">On</button></div></div>
+    <div class="row"><div>Sounds</div><div class="seg"><button id="sndBtn" class="on">🔊</button></div></div>
+    <div class="row" id="adRow" hidden><div>Ads<div class="sub" id="adStatus"></div></div></div>
+    <div class="row"><div>Music</div><div class="seg"><button id="musBtn" class="on">🎵</button></div></div>
+    <button class="big gray" id="btnBoard2">🏆 High scores</button>
+    <button class="big alt" id="btnResume">▶ Resume</button>
+    <button class="big gray" id="btnRestart">↺ Restart</button>
   </div>
 </div>
 </div>
 
 <div id="start" class="overlay">
   <div class="card">
-    <h1>🎄 Новорічна сніжкова битва</h1>
-    <p>Ельфи, сніговики, пінгвіни, ведмеді й навіть Санта — на парашутах, санчатах і літачках. Відбийся сніжками!</p>
+    <h1>🎄 Snowball Fight: New Year Showdown</h1>
+    <p>Elves, snowmen, penguins, bears and even Santa — on parachutes, sleds and little planes. Fight them off with snowballs!</p>
     <ul>
-      <li>❄️ Торкнись екрана — летить сніжка</li>
-      <li>❤️ Три серця: хто добіг — забирає одне</li>
-      <li>🎁 Збивай жетони, що падають: нова зброя, плащ, заморозка, салют</li>
-      <li>↩️ Озирайся: стрілки ◀ ▶ ▲ ▼ покажуть, де вони</li>
+      <li>❄️ Tap the screen to throw a snowball</li>
+      <li>❤️ Three hearts: every attacker who reaches you takes one</li>
+      <li>🎁 Knock down falling tokens: new weapons, cape, freeze, fireworks</li>
+      <li>↩️ Look around: the arrows ◀ ▶ ▲ ▼ show where they are</li>
     </ul>
-    <button class="big" id="btnXR" hidden>📱 AR з ARCore — рекомендовано</button>
-    <button class="big" id="btnStart">▶ Грати з камерою</button>
-    <button class="big alt" id="btnDemo">Без камери (кімната-демо)</button>
-    <button class="big gray" id="btnBoard">🏆 Рекорди</button>
+    <button class="big" id="btnXR" hidden>📱 AR with ARCore — recommended</button>
+    <button class="big" id="btnStart">▶ Play with camera</button>
+    <button class="big alt" id="btnDemo">No camera (demo room)</button>
+    <button class="big gray" id="btnBoard">🏆 High scores</button>
     <div id="status"></div>
-    <p class="warn">⚠️ Грай із дорослими поруч. Прибери з підлоги речі, ходи повільно й поглядай під ноги.</p>
+    <p class="warn">⚠️ Play with adults nearby. Clear the floor, move slowly and watch your step.</p>
     <p class="warn" id="bestLine" hidden></p>
   </div>
 </div>
@@ -364,17 +364,17 @@ function applyAudio() { SND.setVol(S.sound ? 0.9 : 0, S.music ? 0.5 : 0); }
 /* ---------- типи нападників ---------- */
 // bb — габарит у «одиницях спрайта» (y вгору від'ємний): [x0,y0,x1,y1]; hh — метрів в одній одиниці; ground: ходить по підлозі
 const TY = {
-  elf:   { name: 'Ельф', hp: 1, sp: 0.85, hh: 0.58, bb: [-0.32, -1.05, 0.32, 0.02], mode: 'walk', ground: true, die: 'die_elf', step: 'step_elf', unlock: 1, w: 3 },
-  chute: { name: 'Ельф на парашуті', hp: 1, sp: 0.5, hh: 0.55, bb: [-0.7, -1.95, 0.7, 0.02], mode: 'chute', die: 'die_elf', motor: 'chute', mi: 0.7, unlock: 2, w: 2.5 },
-  plane: { name: 'Ельф на літачку', hp: 1, sp: 1.2, hh: 0.6, bb: [-0.66, -0.55, 0.7, 0.4], mode: 'fly', die: 'die_elf', motor: 'plane', mi: 0.45, side: true, air: true, unlock: 4, w: 2 },
-  snow:  { name: 'Сніговик', hp: 2, sp: 0.6, hh: 0.7, bb: [-0.5, -1.22, 0.5, 0.02], mode: 'walk', ground: true, die: 'die_snowman', step: 'step_snowman', unlock: 5, w: 2 },
-  sled:  { name: 'Сніговик на санчатах', hp: 2, sp: 1.35, hh: 0.62, bb: [-0.8, -0.95, 0.72, 0.02], mode: 'slide', ground: true, die: 'die_snowman', motor: 'sled', mi: 0.55, side: true, unlock: 6, w: 2 },
-  peng:  { name: 'Пінгвін на животику', hp: 2, sp: 1.5, hh: 0.62, bb: [-0.7, -0.6, 0.72, 0.0], mode: 'slide', ground: true, die: 'die_penguin', motor: 'penguin', mi: 0.5, side: true, zig: true, unlock: 7, w: 2 },
-  split: { name: 'Сніговик-подільник', hp: 2, sp: 0.65, hh: 0.72, bb: [-0.5, -1.22, 0.5, 0.02], mode: 'walk', ground: true, die: 'die_split', step: 'step_snowman', splits: true, unlock: 8, w: 1.5 },
-  mini:  { name: 'Малий сніговичок', hp: 1, sp: 1.0, hh: 0.42, bb: [-0.5, -1.22, 0.5, 0.02], mode: 'walk', ground: true, die: 'die_snowman', step: 'step_snowman', unlock: 99, w: 0 },
-  bear:  { name: 'Білий ведмідь', hp: 3, sp: 0.5, hh: 0.85, bb: [-0.65, -1.22, 0.9, 0.0], mode: 'walk', ground: true, die: 'die_bear', step: 'step_bear', side: true, unlock: 9, w: 1 },
-  kramp: { name: 'Крампус-буркотун', hp: 3, sp: 0.9, hh: 0.85, bb: [-0.6, -1.22, 0.55, 0.0], mode: 'walk', ground: true, die: 'die_krampus', step: 'step_krampus', dash: true, unlock: 10, w: 0 },
-  santa: { name: 'Санта', hp: 3, sp: 0.5, hh: 0.9, bb: [-0.58, -1.26, 0.46, 0.0], mode: 'walk', ground: true, die: 'die_santa', step: 'step_santa', unlock: 12, w: 0 }
+  elf:   { name: 'Elf', hp: 1, sp: 0.85, hh: 0.58, bb: [-0.32, -1.05, 0.32, 0.02], mode: 'walk', ground: true, die: 'die_elf', step: 'step_elf', unlock: 1, w: 3 },
+  chute: { name: 'Parachute elf', hp: 1, sp: 0.5, hh: 0.55, bb: [-0.7, -1.95, 0.7, 0.02], mode: 'chute', die: 'die_elf', motor: 'chute', mi: 0.7, unlock: 2, w: 2.5 },
+  plane: { name: 'Plane elf', hp: 1, sp: 1.2, hh: 0.6, bb: [-0.66, -0.55, 0.7, 0.4], mode: 'fly', die: 'die_elf', motor: 'plane', mi: 0.45, side: true, air: true, unlock: 4, w: 2 },
+  snow:  { name: 'Snowman', hp: 2, sp: 0.6, hh: 0.7, bb: [-0.5, -1.22, 0.5, 0.02], mode: 'walk', ground: true, die: 'die_snowman', step: 'step_snowman', unlock: 5, w: 2 },
+  sled:  { name: 'Sledding snowman', hp: 2, sp: 1.35, hh: 0.62, bb: [-0.8, -0.95, 0.72, 0.02], mode: 'slide', ground: true, die: 'die_snowman', motor: 'sled', mi: 0.55, side: true, unlock: 6, w: 2 },
+  peng:  { name: 'Belly-sliding penguin', hp: 2, sp: 1.5, hh: 0.62, bb: [-0.7, -0.6, 0.72, 0.0], mode: 'slide', ground: true, die: 'die_penguin', motor: 'penguin', mi: 0.5, side: true, zig: true, unlock: 7, w: 2 },
+  split: { name: 'Splitting snowman', hp: 2, sp: 0.65, hh: 0.72, bb: [-0.5, -1.22, 0.5, 0.02], mode: 'walk', ground: true, die: 'die_split', step: 'step_snowman', splits: true, unlock: 8, w: 1.5 },
+  mini:  { name: 'Mini snowman', hp: 1, sp: 1.0, hh: 0.42, bb: [-0.5, -1.22, 0.5, 0.02], mode: 'walk', ground: true, die: 'die_snowman', step: 'step_snowman', unlock: 99, w: 0 },
+  bear:  { name: 'Polar bear', hp: 3, sp: 0.5, hh: 0.85, bb: [-0.65, -1.22, 0.9, 0.0], mode: 'walk', ground: true, die: 'die_bear', step: 'step_bear', side: true, unlock: 9, w: 1 },
+  kramp: { name: 'Grumpy Krampus', hp: 3, sp: 0.9, hh: 0.85, bb: [-0.6, -1.22, 0.55, 0.0], mode: 'walk', ground: true, die: 'die_krampus', step: 'step_krampus', dash: true, unlock: 10, w: 0 },
+  santa: { name: 'Santa', hp: 3, sp: 0.5, hh: 0.9, bb: [-0.58, -1.26, 0.46, 0.0], mode: 'walk', ground: true, die: 'die_santa', step: 'step_santa', unlock: 12, w: 0 }
 };
 const ctr = el => el.u - (el.T.bb[1] + el.T.bb[3]) / 2 * el.hh;           // висота центру
 const topU = el => el.u - el.T.bb[1] * el.hh;
@@ -404,12 +404,12 @@ function startLevel(L, first) {
   S.lvBreak = first ? 0.8 : 2.4; S.spawnT = 0;
   SND.setTempo(L);
   const nw = Object.keys(TY).filter(k => TY[k].unlock === L).map(k => TY[k].name);
-  let msg = '🎉 Рівень ' + L + '!';
-  if (nw.length) msg += '\nНовий нападник: ' + nw.join(', ');
-  else if (L % 3 === 0 && L > 1) msg += '\nНападників більше!';
+  let msg = '🎉 Level ' + L + '!';
+  if (nw.length) msg += '\nNew attacker: ' + nw.join(', ');
+  else if (L % 3 === 0 && L > 1) msg += '\nMore attackers!';
   const nt = Object.keys(TK_UNLOCK).filter(k => TK_UNLOCK[k] === L);
-  if (nt.length) { msg += '\nНовий жетон: ' + nt.map(k => TOKENS[k].name).join(', '); S.forceTk = nt[0]; S.tokT = Math.min(S.tokT, 5); }
-  if (L === 2 && AD.on()) msg += '\nКріо-турель — за перегляд реклами!';
+  if (nt.length) { msg += '\nNew token: ' + nt.map(k => TOKENS[k].name).join(', '); S.forceTk = nt[0]; S.tokT = Math.min(S.tokT, 5); }
+  if (L === 2 && AD.on()) msg += '\nWatch an ad to get the Cryo Turret!';
   if (!first) SND.play('level_up');
   banner(msg, 2600);
   updHud();
@@ -547,7 +547,7 @@ function hitEnemy(el, dmg, bx, by, bu) {
   el.hp -= dmg; burst(bx, by, bu, 'snow', dmg < 1 ? 2 : 10, true);
   if (el.hp > 0) {
     el.hurt = 0.35; SND.play('hit', sndAt(el)); if (dmg >= 1) buzz(15);
-    if ((dmg >= 1 || Math.random() < 0.12) && proj(el.e, el.n, topU(el))) text(P.x, P.y, pick(['Ой!', 'Хух!', 'Бам!']), '#ffd9a8', 30);
+    if ((dmg >= 1 || Math.random() < 0.12) && proj(el.e, el.n, topU(el))) text(P.x, P.y, pick(['Oof!', 'Whew!', 'Bam!']), '#ffd9a8', 30);
     return;
   }
   killEnemy(el, false);
@@ -557,7 +557,7 @@ function killEnemy(el, nuke) {
   el.state = 'hit'; el.t = 0; el.fall = 0; el.vz = d.air ? 0 : 2.4; el.spinDir = Math.random() < 0.5 ? -1 : 1;
   S.hits++; S.lv.resolved++;
   burst(el.e, el.n, ctr(el), 'confetti', nuke ? 8 : 16);
-  if (!nuke && proj(el.e, el.n, topU(el))) text(P.x, P.y, pick(['Ура!', 'Бах!', 'Влучив!', 'Супер!', 'Ха-ха!', 'Є!', 'Класно!']), pick(['#fff6a8', '#9ff0ff', '#ffb3d9', '#c8ffb0']), 34);
+  if (!nuke && proj(el.e, el.n, topU(el))) text(P.x, P.y, pick(['Yay!', 'Bang!', 'Got him!', 'Super!', 'Ha-ha!', 'Yes!', 'Cool!']), pick(['#fff6a8', '#9ff0ff', '#ffb3d9', '#c8ffb0']), 34);
   SND.play(d.die, sndAt(el)); buzz(25);
   if (d.splits && !nuke) {
     for (const s of [-1, 1]) { const m = makeEnemy('mini', el.e + cam.rh[0] * 0.4 * s, el.n + cam.rh[1] * 0.4 * s, S.floor); m.age = 0.3; m.vz = 0; }
@@ -570,7 +570,7 @@ function attackPlayer(el) {
   burst(el.e, el.n, ctr(el), 'snow', 10, true);
   if (el.type === 'plane') SND.play('whoosh');
   if (S.cape) {
-    S.cape.hits--; SND.play('bounce'); S.fx.push({ k: 'capehit', t: 0 }); text(W / 2, H * 0.4, 'ВІДСКІК!', '#d8b8ff', 40);
+    S.cape.hits--; SND.play('bounce'); S.fx.push({ k: 'capehit', t: 0 }); text(W / 2, H * 0.4, 'BOUNCE!', '#d8b8ff', 40);
     if (S.cape.hits <= 0) S.cape = null;
   } else {
     loseTurret(); S.lives--; SND.play('life_lost'); buzz(140); S.fx.push({ k: 'hurt', t: 0 });
@@ -603,7 +603,7 @@ function collect(tk) {
       for (const el of S.elves) if (el.state === 'run') el.frozen = 4 + 5 * pw;
       S.fx.push({ k: 'wave', t: 0 }); SND.play('bucket'); SND.play('freeze', { delay: 0.35 }); break;
     case 'nuke':
-      S.fx.push({ k: 'flash', t: 0 }); SND.play('nuke', { delay: 0.35 }); banner('🎆 Різдвяний салют!\nУсі нападники зникли', 2200);
+      S.fx.push({ k: 'flash', t: 0 }); SND.play('nuke', { delay: 0.35 }); banner('🎆 Holiday fireworks!\nAll attackers vanished', 2200);
       for (const el of S.elves.slice()) if (el.state === 'run') killEnemy(el, true);
       for (let i = 0; i < 6; i++) burst(pl.e + rnd(-3, 3), pl.n + rnd(2, 6), pl.u + rnd(-0.5, 2), 'confetti', 24);
       break;
@@ -614,13 +614,13 @@ const fmt = s => Math.floor(s / 60) + ':' + String(Math.ceil(s % 60) % 60).padSt
 let hudStr = '';
 function updHud() {
   $('hudScore').textContent = '⛄ ' + S.hits;
-  $('hudLevel').textContent = 'Рівень ' + S.level + ' · ' + Math.min(S.lv.resolved, S.lv.quota) + '/' + S.lv.quota;
+  $('hudLevel').textContent = 'Level ' + S.level + ' · ' + Math.min(S.lv.resolved, S.lv.quota) + '/' + S.lv.quota;
   $('hudElves').textContent = '❤️'.repeat(Math.max(0, S.lives)) + '🖤'.repeat(Math.max(0, 3 - S.lives));
   const ch = [];
-  if (S.turret) ch.push('🧊 Кріо-турель · до втрати ❤️');
-  if (S.weapon) ch.push(({ big: '⚪ Велика', burst: '💠 Черга', laser: '🔆 Лазер' })[S.weapon.type] + ' ' + fmt(S.weapon.t));
-  if (S.cape) ch.push('🛡 Плащ ×' + S.cape.hits + ' ' + fmt(S.cape.t));
-  const fz = S.elves.reduce((m, e) => Math.max(m, e.frozen || 0), 0); if (fz > 0) ch.push('❄️ ' + Math.ceil(fz) + ' с');
+  if (S.turret) ch.push('🧊 Cryo Turret · until a heart is lost ❤️');
+  if (S.weapon) ch.push(({ big: '⚪ Big', burst: '💠 Burst', laser: '🔆 Laser' })[S.weapon.type] + ' ' + fmt(S.weapon.t));
+  if (S.cape) ch.push('🛡 Cape ×' + S.cape.hits + ' ' + fmt(S.cape.t));
+  const fz = S.elves.reduce((m, e) => Math.max(m, e.frozen || 0), 0); if (fz > 0) ch.push('❄️ ' + Math.ceil(fz) + ' s');
   const s = ch.join('|'); if (s !== hudStr) { hudStr = s; $('chips').innerHTML = ch.map(x => '<div class="pill small">' + x + '</div>').join(''); }
 }
 
@@ -628,18 +628,18 @@ function updHud() {
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 function boardLoad() { try { const a = JSON.parse(localStorage.getItem('elfBoard2') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
 function boardAdd(name) {
-  const rec = { n: (name || 'Гравець').slice(0, 14), l: S.level, k: S.hits, d: Date.now() }, a = boardLoad(); a.push(rec);
+  const rec = { n: (name || 'Player').slice(0, 14), l: S.level, k: S.hits, d: Date.now() }, a = boardLoad(); a.push(rec);
   a.sort((x, y) => y.l - x.l || y.k - x.k); const top = a.slice(0, 10);
   try { localStorage.setItem('elfBoard2', JSON.stringify(top)); localStorage.setItem('elfName', rec.n); } catch (e) {}
   return top.indexOf(rec);
 }
 function boardHtml(hl) {
-  const a = boardLoad(); if (!a.length) return '<p class="sub">Поки порожньо — стань першим!</p>';
-  return '<table class="tbl"><tr><th>#</th><th>Гравець</th><th>Рівень</th><th>Знищено</th></tr>' +
+  const a = boardLoad(); if (!a.length) return '<p class="sub">Nothing here yet — be the first!</p>';
+  return '<table class="tbl"><tr><th>#</th><th>Player</th><th>Level</th><th>Defeated</th></tr>' +
     a.map((r, i) => '<tr class="' + (i === hl ? 'me' : '') + '"><td>' + (['🥇', '🥈', '🥉'][i] || (i + 1)) + '</td><td>' + esc(r.n) + '</td><td>' + r.l + '</td><td>' + r.k + '</td></tr>').join('') + '</table>';
 }
 function showBoard(back) {
-  $('overCard').innerHTML = '<h1>🏆 Рекорди</h1>' + boardHtml(-1) + '<button class="big alt" id="ovClose">Закрити</button>';
+  $('overCard').innerHTML = '<h1>🏆 High scores</h1>' + boardHtml(-1) + '<button class="big alt" id="ovClose">Close</button>';
   $('over').hidden = false; $('ovClose').onclick = () => { $('over').hidden = true; if (back) back(); };
 }
 /* ---------- реклама (в Android-додатку через AdMob; у браузері вимкнена) ---------- */
@@ -656,23 +656,23 @@ const AD = {
   done(ok) { clearTimeout(AD.tm); const c = AD.cb; AD.cb = null; AD.last = Date.now(); if (c) c(ok); }
 };
 window.__adResult = (k, ok) => AD.done(!!ok);
-function giveTurret() { S.turret = true; SND.play('turret_on'); text(W / 2, H * 0.38, 'КРІО-ТУРЕЛЬ!', '#7ae9ff', 40); S.fx.push({ k: 'wave', t: 0 }); updHud(); }
-function loseTurret() { if (!S.turret) return; S.turret = false; S.hold = null; SND.play('turret_off'); text(W / 2, H * 0.46, 'ТУРЕЛЬ ЗЛАМАНА', '#ff9aa8', 34); updHud(); }
+function giveTurret() { S.turret = true; SND.play('turret_on'); text(W / 2, H * 0.38, 'CRYO TURRET!', '#7ae9ff', 40); S.fx.push({ k: 'wave', t: 0 }); updHud(); }
+function loseTurret() { if (!S.turret) return; S.turret = false; S.hold = null; SND.play('turret_off'); text(W / 2, H * 0.46, 'TURRET BROKEN', '#ff9aa8', 34); updHud(); }
 function revive() {
   S.revived = true; S.lives = 2; S.over = false;
   for (const el of S.elves) if (!el.dead) { el.dead = true; S.lv.resolved++; burst(el.e, el.n, ctr(el), 'snow', 12, true); }
   S.queue.length = 0; S.cape = { t: 6, hits: 3 }; giveTurret();
   $('over').hidden = true; S.paused = false; if (S.music) SND.music(true);
-  SND.play('level_up'); text(W / 2, H * 0.4, 'ПРОДОВЖУЄМО!', '#8dffb0', 40); updHud();
+  SND.play('level_up'); text(W / 2, H * 0.4, 'KEEP GOING!', '#8dffb0', 40); updHud();
 }
 function gameOver() {
   if (S.over) return; S.over = true; S.paused = true; S.turret = false; S.hold = null; SND.music(false); SND.play('game_over');
   let nm = ''; try { nm = localStorage.getItem('elfName') || ''; } catch (e) {}
-  $('overCard').innerHTML = '<h1>🎅 Гру закінчено</h1><p>Ти дійшов до <b>рівня ' + S.level + '</b><br>Знищено нападників: <b>' + S.hits + '</b></p>' +
-    (!S.revived && AD.ready('rewarded') ? '<button class="big gold" id="ovRevive">📺 Продовжити з кріо-турелью</button>' : '') +
-    '<input id="ovName" maxlength="14" placeholder="Твоє ім’я" value="' + esc(nm) + '"><button class="big alt" id="ovSave">🏆 Записати в рекорди</button><button class="big" id="ovAgain">↺ Грати ще</button>';
+  $('overCard').innerHTML = '<h1>🎅 Game over</h1><p>You reached <b>level ' + S.level + '</b><br>Attackers defeated: <b>' + S.hits + '</b></p>' +
+    (!S.revived && AD.ready('rewarded') ? '<button class="big gold" id="ovRevive">📺 Continue with the Cryo Turret</button>' : '') +
+    '<input id="ovName" maxlength="14" placeholder="Your name" value="' + esc(nm) + '"><button class="big alt" id="ovSave">🏆 Save to high scores</button><button class="big" id="ovAgain">↺ Play again</button>';
   $('over').hidden = false;
-  $('ovSave').onclick = () => { const i = boardAdd($('ovName').value.trim()); $('overCard').innerHTML = '<h1>🏆 Рекорди</h1>' + boardHtml(i) + '<button class="big" id="ovAgain2">↺ Грати ще</button>'; $('ovAgain2').onclick = playAgain; };
+  $('ovSave').onclick = () => { const i = boardAdd($('ovName').value.trim()); $('overCard').innerHTML = '<h1>🏆 High scores</h1>' + boardHtml(i) + '<button class="big" id="ovAgain2">↺ Play again</button>'; $('ovAgain2').onclick = playAgain; };
   $('ovAgain').onclick = playAgain;
   const rv = $('ovRevive'); if (rv) rv.onclick = () => AD.show('rewarded', ok => { if (ok) revive(); else rv.hidden = true; });
 }
@@ -722,7 +722,7 @@ function stepEnemy(el, dt, sm) {
 }
 function update(dt) {
   S.time += dt; S.play += dt;
-  if (S.play > 600 * (S.breaks + 1)) { S.breaks++; banner('👀 Час відпочити очам!\nПодивись у вікно', 4500); }
+  if (S.play > 600 * (S.breaks + 1)) { S.breaks++; banner('👀 Rest your eyes!\nLook out the window for a moment', 4500); }
   const sm = lvSpeed(S.level);
 
   for (const el of S.elves) {
@@ -790,7 +790,7 @@ function update(dt) {
   for (const f of S.fx) f.t += dt; S.fx = S.fx.filter(f => f.t < 1.2);
 
   // здібності: таймери
-  if (S.weapon) { S.weapon.t -= dt; if (S.weapon.t <= 0) { S.weapon = null; banner('Звичайні сніжки', 1200); } }
+  if (S.weapon) { S.weapon.t -= dt; if (S.weapon.t <= 0) { S.weapon = null; banner('Regular snowballs', 1200); } }
   if (S.cape) { S.cape.t -= dt; if (S.cape.t <= 0) S.cape = null; }
 
   for (const p of S.parts) {
@@ -899,9 +899,9 @@ function scnPole(o) {
   c.restore(); c.strokeStyle = '#9a1b1b'; c.lineWidth = 0.03; c.strokeRect(-0.14, -h, 0.28, h);
   c.save(); c.translate(0, -h - 0.25); glow(c, 0, 0, 1.0, 'rgba(160,230,255,.9)', 0.55 + 0.25 * Math.sin(t * 2)); const g = c.createRadialGradient(-0.07, -0.08, 0.03, 0, 0, 0.3); g.addColorStop(0, '#fff'); g.addColorStop(1, '#6fb7ff'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 0.3, 0, TAU); c.fill(); c.restore();
   c.fillStyle = '#8d5524'; c.fillRect(-1.5, -h * 0.82, 3, 0.8); c.strokeStyle = '#4e2c0e'; c.lineWidth = 0.05; c.strokeRect(-1.5, -h * 0.82, 3, 0.8);
-  c.fillStyle = '#fff'; c.font = '700 0.26px sans-serif'; c.textAlign = 'center'; c.fillText('ПІВНІЧНИЙ ПОЛЮС', 0, -h * 0.82 + 0.5);
+  c.fillStyle = '#fff'; c.font = '700 0.26px sans-serif'; c.textAlign = 'center'; c.fillText('NORTH POLE', 0, -h * 0.82 + 0.5);
   c.fillStyle = '#d32f2f'; c.beginPath(); c.moveTo(0.2, -h * 0.55); c.lineTo(2.2, -h * 0.55); c.lineTo(2.55, -h * 0.55 + 0.25); c.lineTo(2.2, -h * 0.55 + 0.5); c.lineTo(0.2, -h * 0.55 + 0.5); c.closePath(); c.fill();
-  c.fillStyle = '#fff'; c.font = '700 0.22px sans-serif'; c.fillText('Майстерня Санти', 1.2, -h * 0.55 + 0.33);
+  c.fillStyle = '#fff'; c.font = '700 0.22px sans-serif'; c.fillText('Santa\'s Workshop', 1.2, -h * 0.55 + 0.33);
 }
 function scnIgloo(o) {
   const c = ctx, r = o.h;
@@ -1368,12 +1368,12 @@ function drawSanta(c, el, hpx) {
 
 /* ===== жетони (r — радіус у пікселях) ===== */
 const TOKENS = {
-  big:    { name: 'Велика сніжка', col: ['#7fd0ff', '#2a7de1'] },
-  burst:  { name: 'Черга',        col: ['#ffc46b', '#ff7a1f'] },
-  laser:  { name: 'Лазер',        col: ['#ff8ad8', '#c4189a'] },
-  bucket: { name: 'Відро води',   col: ['#9ff0ff', '#19a8c8'] },
-  cape:   { name: 'Плащ',         col: ['#c9a2ff', '#6a2fd0'] },
-  nuke:   { name: 'Різдвяний салют', col: ['#fff2a0', '#ffb400'] }
+  big:    { name: 'Big snowball', col: ['#7fd0ff', '#2a7de1'] },
+  burst:  { name: 'Burst',        col: ['#ffc46b', '#ff7a1f'] },
+  laser:  { name: 'Laser',        col: ['#ff8ad8', '#c4189a'] },
+  bucket: { name: 'Water bucket',   col: ['#9ff0ff', '#19a8c8'] },
+  cape:   { name: 'Cape',         col: ['#c9a2ff', '#6a2fd0'] },
+  nuke:   { name: 'Holiday fireworks', col: ['#fff2a0', '#ffb400'] }
 };
 function drawToken(c, type, t, r) {
   const T = TOKENS[type], rare = type === 'nuke', pulse = 1 + 0.05 * Math.sin(t * 4);
@@ -1673,9 +1673,9 @@ async function initSensors() {
 let camWhy = '';
 function camBlockReason() {
   let framed = false; try { framed = window.self !== window.top; } catch (e) { framed = true; }
-  if (framed) return 'Сторінка відкрита у вікні-превʼю — там камеру блокують. Відкрий файл у Chrome окремою вкладкою за https-адресою.';
-  if (!window.isSecureContext) return 'Камера працює лише на https-сторінці. Зараз адреса починається з «' + location.protocol + '» — розмісти файл на https (наприклад GitHub Pages).';
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return 'Цей браузер не дає доступу до камери.';
+  if (framed) return 'The page is open in a preview frame, where the camera is blocked. Open it in a separate Chrome tab over https.';
+  if (!window.isSecureContext) return 'The camera only works on https pages. The address now starts with "' + location.protocol + '" — host the file on https (e.g. GitHub Pages).';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return 'This browser does not provide camera access.';
   return '';
 }
 async function startCamera() {
@@ -1687,17 +1687,17 @@ async function startCamera() {
   } catch (e) {
     S.camOn = false;
     const n = e && e.name;
-    camWhy = n === 'NotAllowedError' || n === 'SecurityError' ? 'Доступ до камери заборонено. Натисни 🔒 біля адреси → Дозволи → Камера → Дозволити, і онови сторінку.'
-      : n === 'NotFoundError' ? 'Камеру не знайдено.'
-      : n === 'NotReadableError' ? 'Камеру зайняв інший застосунок — закрий його й спробуй ще раз.'
-      : 'Не вдалося увімкнути камеру (' + (n || 'помилка') + ').';
+    camWhy = n === 'NotAllowedError' || n === 'SecurityError' ? 'Camera access is denied. Tap 🔒 next to the address → Permissions → Camera → Allow, then reload the page.'
+      : n === 'NotFoundError' ? 'No camera found.'
+      : n === 'NotReadableError' ? 'The camera is in use by another app — close it and try again.'
+      : 'Could not start the camera (' + (n || 'error') + ').';
     return false;
   }
 }
 let calReset = false;
 function calLiveGyro() {
   const dp = calDepth() / D; if (dp >= 8) S.camH = calHeight();
-  $('calVal').textContent = dp < 8 ? 'нахили телефон нижче' : calHeight().toFixed(1);
+  $('calVal').textContent = dp < 8 ? 'tilt the phone down' : calHeight().toFixed(1);
 }
 function calLiveXR() {
   const hit = S.hit && S.time0 - S.hitT < 0.4 && S.hit.u < pl.u - 0.25;
@@ -1705,9 +1705,9 @@ function calLiveXR() {
   S.floor = base - S.calAdj;
   const h = pl.u - S.floor;
   $('calVal').textContent = h.toFixed(1);
-  $('calMsg').textContent = !XR.hitSrc ? 'ARCore не знайшов підлогу — підбери висоту кнопками − / +'
-    : !hit ? 'Поводь телефоном і наведи на підлогу — зʼявиться кільце'
-    : (h < 0.5 || h > 2.0) ? 'Здається, це не підлога — наведи нижче' : 'Кільце на підлозі? Тоді торкнись ✔';
+  $('calMsg').textContent = !XR.hitSrc ? 'ARCore did not find the floor — set the height with the − / + buttons'
+    : !hit ? 'Move the phone and aim at the floor — a ring will appear'
+    : (h < 0.5 || h > 2.0) ? 'That does not look like the floor — aim lower' : 'Is the ring on the floor? Then tap ✔';
 }
 function calDepth() { return Math.asin(clamp(-cam.f[2], -1, 1)); }
 function calHeight() { return clamp(1.5 * Math.tan(calDepth()) + S.calAdj, 0.5, 1.8); }
@@ -1732,7 +1732,7 @@ function resetGame() {
 function updCam0() { updateCam(); }
 async function start(useCam) {
   initAudio();
-  $('status').textContent = 'Запускаю…';
+  $('status').textContent = 'Starting…';
   const sens = await initSensors();
   let camOk = false;
   if (useCam) {
@@ -1745,8 +1745,8 @@ async function start(useCam) {
   resetGame(); SND.music(true);
   try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
   let note = '';
-  if (useCam && !camOk) note = 'Камера недоступна — граємо в кімнаті-демо.';
-  else if (!sens) note = 'Гіроскоп не знайдено: води пальцем, щоб крутити погляд.';
+  if (useCam && !camOk) note = 'Camera unavailable — playing in the demo room.';
+  else if (!sens) note = 'No gyroscope found: drag with your finger to look around.';
   if (note) { banner(note, 3800); document.getElementById('banner').style.fontSize = '22px'; setTimeout(() => $('banner').style.fontSize = '', 4200); }
   setTimeout(hideHint, 9000);
 }
@@ -1857,8 +1857,8 @@ function checkDepth(view, m) {
   if (XR.nS >= 60) {
     const ma = XR.nA >= 30 ? XR.eA / XR.nA : 9, mb = XR.nB >= 30 ? XR.eB / XR.nB : 9, best = Math.min(ma, mb);
     XR.orient = best < 0.3 ? (ma <= mb ? 1 : 2) : -1;
-    $('occSub').textContent = XR.orient > 0 ? 'Глибина перевірена по підлозі — працює' : 'Глибина не збіглася з підлогою — вимкнено';
-    if (XR.orient < 0) { XR.occ = false; $('occBtn').textContent = 'Ні'; $('occBtn').classList.remove('on'); }
+    $('occSub').textContent = XR.orient > 0 ? 'Depth verified against the floor — active' : 'Depth did not match the floor — turned off';
+    if (XR.orient < 0) { XR.occ = false; $('occBtn').textContent = 'Off'; $('occBtn').classList.remove('on'); }
   }
 }
 function drawGL(view, pose) {
@@ -1945,12 +1945,12 @@ function onXRFrame(t, frame) {
 }
 async function startXR() {
   initAudio();
-  $('status').textContent = 'Запускаю AR…';
+  $('status').textContent = 'Starting AR…';
   try {
     XR.glc = document.createElement('canvas');
     if (window.__XR_DEBUG) { XR.glc.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:0'; XR.glc.width = cv.width; XR.glc.height = cv.height; document.body.insertBefore(XR.glc, document.body.firstChild); }
     XR.gl = XR.glc.getContext('webgl', { xrCompatible: true, alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true });
-    if (!XR.gl) throw new Error('WebGL недоступний');
+    if (!XR.gl) throw new Error('WebGL unavailable');
     const session = await navigator.xr.requestSession('immersive-ar', {
       requiredFeatures: ['local'], optionalFeatures: ['hit-test', 'dom-overlay', 'depth-sensing'],
       domOverlay: { root: $('ui') },
@@ -1965,12 +1965,12 @@ async function startXR() {
     try { XR.hitSrc = await session.requestHitTestSource({ space: XR.viewer }); } catch (e) { XR.hitSrc = null; }
     const feats = session.enabledFeatures ? Array.from(session.enabledFeatures) : null;
     XR.depth = feats ? feats.includes('depth-sensing') : true;
-    $('occRow').hidden = !XR.depth; $('occSub').textContent = 'Щоб глибина перевірилась, подивись на підлогу';
+    $('occRow').hidden = !XR.depth; $('occSub').textContent = 'Look at the floor so depth can be verified';
   } catch (e) {
     const n = e && e.name;
-    $('status').textContent = n === 'NotSupportedError' ? '📱 AR не підтримується цим пристроєм/браузером (потрібні Chrome і ARCore).'
-      : n === 'SecurityError' || n === 'NotAllowedError' ? '📱 Доступ до AR/камери заборонено. Дозволь камеру в налаштуваннях сайту й спробуй ще раз.'
-      : '📱 Не вдалося запустити AR: ' + (e && e.message || n || 'помилка');
+    $('status').textContent = n === 'NotSupportedError' ? '📱 AR is not supported on this device/browser (Chrome and ARCore are required).'
+      : n === 'SecurityError' || n === 'NotAllowedError' ? '📱 AR/camera access is denied. Allow the camera in site settings and try again.'
+      : '📱 Could not start AR: ' + (e && e.message || n || 'error');
     return;
   }
   S.xr = true; S.camOn = false; video.style.display = 'none';
@@ -1982,11 +1982,11 @@ async function startXR() {
   setTimeout(hideHint, 12000);
 }
 $('btnXR').addEventListener('click', startXR);
-$('occBtn').addEventListener('click', () => { XR.occ = !XR.occ; $('occBtn').textContent = XR.occ ? 'Так' : 'Ні'; $('occBtn').classList.toggle('on', XR.occ); });
+$('occBtn').addEventListener('click', () => { XR.occ = !XR.occ; $('occBtn').textContent = XR.occ ? 'On' : 'Off'; $('occBtn').classList.toggle('on', XR.occ); });
 try {
   if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-ar').then(ok => {
     if (!ok) return;
-    $('btnXR').hidden = false; $('btnStart').classList.add('alt'); $('btnStart').textContent = 'Режим камери (гіроскоп, без ARCore)'; $('btnDemo').classList.add('gray'); $('btnDemo').classList.remove('alt');
+    $('btnXR').hidden = false; $('btnStart').classList.add('alt'); $('btnStart').textContent = 'Camera mode (gyroscope, no ARCore)'; $('btnDemo').classList.add('gray'); $('btnDemo').classList.remove('alt');
   }).catch(() => {});
 } catch (e) {}
 
@@ -2016,7 +2016,7 @@ $('btnTurret').addEventListener('click', () => {
 $('btnStart').addEventListener('click', () => start(true));
 $('btnDemo').addEventListener('click', () => start(false));
 
-function openSettings(open) { $('settings').hidden = !open; if (open && AD.on()) { $('adRow').hidden = false; try { $('adStatus').textContent = window.AndroidAds.status(); } catch (e) { $('adStatus').textContent = 'немає даних'; } } S.paused = open || !S.started || S.calib || S.over; if (S.started && !S.over) SND.music(!open); }
+function openSettings(open) { $('settings').hidden = !open; if (open && AD.on()) { $('adRow').hidden = false; try { $('adStatus').textContent = window.AndroidAds.status(); } catch (e) { $('adStatus').textContent = 'no data'; } } S.paused = open || !S.started || S.calib || S.over; if (S.started && !S.over) SND.music(!open); }
 $('btnSettings').addEventListener('click', () => openSettings(true));
 $('calOk').addEventListener('click', () => { if (S.xr || calDepth() / D >= 8) endCalib(true); });
 $('cMinus').addEventListener('click', () => { S.calAdj = Math.round((S.calAdj - 0.1) * 10) / 10; });
@@ -2026,7 +2026,7 @@ $('calSkip').addEventListener('click', () => endCalib(false));
 $('btnCal').addEventListener('click', () => { openSettings(false); beginCalib(false); });
 $('btnResume').addEventListener('click', () => openSettings(false));
 $('btnRestart').addEventListener('click', () => { resetGame(); openSettings(false); });
-const hv = () => { $('hVal').textContent = S.camH.toFixed(1) + ' м'; };
+const hv = () => { $('hVal').textContent = S.camH.toFixed(1) + ' m'; };
 $('hMinus').addEventListener('click', () => { S.camH = clamp(Math.round((S.camH - 0.1) * 10) / 10, 0.5, 1.8); hv(); });
 $('hPlus').addEventListener('click', () => { S.camH = clamp(Math.round((S.camH + 0.1) * 10) / 10, 0.5, 1.8); hv(); });
 $('distSeg').addEventListener('click', e => {
@@ -2042,7 +2042,7 @@ $('musBtn').addEventListener('click', () => { S.music = !S.music; $('musBtn').te
 $('btnBoard').addEventListener('click', () => showBoard());
 $('btnBoard2').addEventListener('click', () => showBoard(() => {}));
 document.addEventListener('visibilitychange', () => { if (document.hidden && !S.xr && S.started && $('settings').hidden) openSettings(true); });
-{ const b0 = boardLoad()[0]; if (b0) { $('bestLine').hidden = false; $('bestLine').textContent = '🏆 Рекорд: рівень ' + b0.l + ', знищено ' + b0.k + ' (' + b0.n + ')'; } }
+{ const b0 = boardLoad()[0]; if (b0) { $('bestLine').hidden = false; $('bestLine').textContent = '🏆 Best: level ' + b0.l + ', defeated ' + b0.k + ' (' + b0.n + ')'; } }
 hv();
 { const why = camBlockReason(); if (why) { $('status').textContent = '📷 ' + why; } }
 
