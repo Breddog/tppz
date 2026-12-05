@@ -44,6 +44,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1a33;color:#fff;fon
 .seg button{font-size:14px;min-width:0}
 .seg button.on,.step button.on{background:#ffd23f;color:#24180a;border-color:#ffd23f}
 .sub{font-size:13px;opacity:.85;font-weight:500}
+.big.gold{background:linear-gradient(#ffd23f,#f2a516);color:#3a2300;box-shadow:0 6px 0 #b9770e}
 .chips{position:fixed;left:calc(12px + var(--sal));top:calc(92px + var(--sat));display:flex;flex-direction:column;gap:6px;pointer-events:none}
 #over{z-index:50}
 .card input{width:100%;margin:8px 0 4px;padding:12px;border-radius:14px;border:3px solid #fff;background:rgba(255,255,255,.12);color:#fff;font-size:18px;text-align:center}
@@ -622,16 +623,44 @@ function showBoard(back) {
   $('overCard').innerHTML = '<h1>🏆 Рекорди</h1>' + boardHtml(-1) + '<button class="big alt" id="ovClose">Закрити</button>';
   $('over').hidden = false; $('ovClose').onclick = () => { $('over').hidden = true; if (back) back(); };
 }
+/* ---------- реклама (в Android-додатку через AdMob; у браузері вимкнена) ---------- */
+const AD = {
+  cb: null, tm: 0, last: 0, games: 0,
+  on() { return !!window.AndroidAds; },
+  ready(k) { try { return !!window.AndroidAds && !!window.AndroidAds.isReady(k); } catch (e) { return false; } },
+  show(k, cb) {
+    if (!AD.ready(k)) { cb(false); return; }
+    AD.cb = cb; SND.music(false);
+    try { window.AndroidAds.show(k); } catch (e) { AD.done(false); return; }
+    AD.tm = setTimeout(() => AD.done(false), 120000);   // страховка, якщо відповіді немає
+  },
+  done(ok) { clearTimeout(AD.tm); const c = AD.cb; AD.cb = null; AD.last = Date.now(); if (c) c(ok); }
+};
+window.__adResult = (k, ok) => AD.done(!!ok);
+function revive() {
+  S.revived = true; S.lives = 2; S.over = false;
+  for (const el of S.elves) if (!el.dead) { el.dead = true; S.lv.resolved++; burst(el.e, el.n, ctr(el), 'snow', 12, true); }
+  S.queue.length = 0; S.cape = { t: 6, hits: 3 };
+  $('over').hidden = true; S.paused = false; if (S.music) SND.music(true);
+  SND.play('level_up'); text(W / 2, H * 0.4, 'ПРОДОВЖУЄМО!', '#8dffb0', 40); updHud();
+}
 function gameOver() {
   if (S.over) return; S.over = true; S.paused = true; SND.music(false); SND.play('game_over');
   let nm = ''; try { nm = localStorage.getItem('elfName') || ''; } catch (e) {}
   $('overCard').innerHTML = '<h1>🎅 Гру закінчено</h1><p>Ти дійшов до <b>рівня ' + S.level + '</b><br>Знищено нападників: <b>' + S.hits + '</b></p>' +
+    (!S.revived && AD.ready('rewarded') ? '<button class="big gold" id="ovRevive">📺 Продовжити (дивитись рекламу)</button>' : '') +
     '<input id="ovName" maxlength="14" placeholder="Твоє ім’я" value="' + esc(nm) + '"><button class="big alt" id="ovSave">🏆 Записати в рекорди</button><button class="big" id="ovAgain">↺ Грати ще</button>';
   $('over').hidden = false;
   $('ovSave').onclick = () => { const i = boardAdd($('ovName').value.trim()); $('overCard').innerHTML = '<h1>🏆 Рекорди</h1>' + boardHtml(i) + '<button class="big" id="ovAgain2">↺ Грати ще</button>'; $('ovAgain2').onclick = playAgain; };
   $('ovAgain').onclick = playAgain;
+  const rv = $('ovRevive'); if (rv) rv.onclick = () => AD.show('rewarded', ok => { if (ok) revive(); else rv.hidden = true; });
 }
-function playAgain() { $('over').hidden = true; resetGame(); S.paused = false; if (S.music) SND.music(true); }
+function playAgain() {
+  const go = () => { $('over').hidden = true; resetGame(); S.paused = false; if (S.music) SND.music(true); };
+  AD.games++;
+  // міжсторінкова реклама: кожна 2-га гра і не частіше ніж раз на 90 с
+  if (AD.on() && AD.games % 2 === 0 && Date.now() - AD.last > 90000 && AD.ready('interstitial')) AD.show('interstitial', go); else go();
+}
 
 /* ---------- оновлення ---------- */
 function stepEnemy(el, dt, sm) {
@@ -1455,7 +1484,7 @@ function endCalib(apply) {
 }
 function resetGame() {
   S.hits = 0; S.lives = 3; S.play = 0; S.breaks = 0; S.elves = []; S.balls = []; S.parts = []; S.texts = []; S.splats = []; S.tokens = []; S.beams = []; S.fx = []; S.queue = [];
-  S.weapon = null; S.cape = null; S.over = false; S.tokT = 14; S.tkCount = 0; S.gridUntil = 0; hudStr = '#';
+  S.weapon = null; S.cape = null; S.over = false; S.revived = false; S.tokT = 14; S.tkCount = 0; S.gridUntil = 0; hudStr = '#';
   updCam0();
   startLevel(1, true); spawnEnemy('elf', true); S.lv.spawned = 1;
   updHud();
@@ -1771,7 +1800,7 @@ hv();
 { const why = camBlockReason(); if (why) { $('status').textContent = '📷 ' + why; } }
 
 // невеликий API для автотестів
-window.__elves = { S, cam, sensor, XR, pl, throwBall, update, render, spawnEnemy, makeEnemy, startLevel, collect, spawnToken, TY, SND, hitEnemy, killEnemy, boardLoad, proj, setSize: resize };
+window.__elves = { AD, revive, gameOver, playAgain, S, cam, sensor, XR, pl, throwBall, update, render, spawnEnemy, makeEnemy, startLevel, collect, spawnToken, TY, SND, hitEnemy, killEnemy, boardLoad, proj, setSize: resize };
 requestAnimationFrame(frame);
 })();
 </script>

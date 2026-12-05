@@ -2,6 +2,11 @@ plugins {
     id 'com.android.application'
 }
 
+// ID реклами: з GitHub Secrets для релізу, інакше — офіційні ТЕСТОВІ ідентифікатори Google
+def admobApp = System.getenv('ADMOB_APP_ID') ?: 'ca-app-pub-3940256099942544~3347511713'
+def admobInt = System.getenv('ADMOB_INTERSTITIAL_ID') ?: 'ca-app-pub-3940256099942544/1033173712'
+def admobRew = System.getenv('ADMOB_REWARDED_ID') ?: 'ca-app-pub-3940256099942544/5224354917'
+
 android {
     namespace 'com.breddog.snowfight'
     compileSdk 34
@@ -11,7 +16,10 @@ android {
         minSdk 24
         targetSdk 34
         versionCode 1
-        versionName '0.1-test'
+        versionName '0.2-test'
+        manifestPlaceholders = [admobAppId: admobApp]
+        buildConfigField 'String', 'AD_INTERSTITIAL', '"' + admobInt + '"'
+        buildConfigField 'String', 'AD_REWARDED', '"' + admobRew + '"'
     }
 
     // Підпис релізу береться зі змінних середовища (GitHub Secrets). Без них збирається лише debug.
@@ -31,6 +39,7 @@ android {
             if (System.getenv('KEYSTORE_FILE')) signingConfig signingConfigs.release
         }
     }
+    buildFeatures { buildConfig true }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -39,4 +48,6 @@ android {
 
 dependencies {
     implementation 'androidx.webkit:webkit:1.11.0'
+    implementation 'com.google.android.gms:play-services-ads:23.3.0'
+    implementation 'com.google.android.ump:user-messaging-platform:2.2.0'
 }

@@ -16,13 +16,38 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import android.os.Handler;
+import android.os.Looper;
+import android.webkit.JavascriptInterface;
+
+import androidx.annotation.NonNull;
 import androidx.webkit.WebViewAssetLoader;
+
+import com.google.android.gms.ads.AdError;
+import com.google.android.gms.ads.AdRequest;
+import com.google.android.gms.ads.FullScreenContentCallback;
+import com.google.android.gms.ads.LoadAdError;
+import com.google.android.gms.ads.MobileAds;
+import com.google.android.gms.ads.interstitial.InterstitialAd;
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
+import com.google.android.gms.ads.rewarded.RewardedAd;
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
+import com.google.android.ump.ConsentInformation;
+import com.google.android.ump.ConsentRequestParameters;
+import com.google.android.ump.UserMessagingPlatform;
 
 /** Обгортка: гра (index.html з assets) у WebView. Камера + гіроскоп, без ARCore. */
 public class MainActivity extends Activity {
     private static final int REQ_CAMERA = 7;
     private WebView web;
     private PermissionRequest pendingPerm;
+
+    // ---- реклама (AdMob) ----
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private volatile InterstitialAd interstitial;
+    private volatile RewardedAd rewarded;
+    private boolean adsInit = false;
+    private boolean rewardEarned = false;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -70,6 +95,8 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
         }
+        web.addJavascriptInterface(new AdsBridge(), "AndroidAds");
+        startAds();
         web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
     }
 
@@ -94,4 +121,71 @@ public class MainActivity extends Activity {
     @Override protected void onResume() { super.onResume(); web.onResume(); }
     @Override public void onBackPressed() { moveTaskToBack(true); }
     @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+
+    // ================= реклама =================
+    /** Міст для гри: AndroidAds.isReady('rewarded'|'interstitial'), AndroidAds.show(...) */
+    private class AdsBridge {
+        @JavascriptInterface public boolean isReady(String kind) {
+            return "rewarded".equals(kind) ? rewarded != null : interstitial != null;
+        }
+        @JavascriptInterface public void show(final String kind) {
+            runOnUiThread(() -> showAd(kind));
+        }
+    }
+
+    /** Спершу згода користувача (GDPR/UMP), потім ініціалізація реклами. */
+    private void startAds() {
+        final ConsentInformation ci = UserMessagingPlatform.getConsentInformation(this);
+        ConsentRequestParameters params = new ConsentRequestParameters.Builder().build();
+        ci.requestConsentInfoUpdate(this, params,
+                () -> UserMessagingPlatform.loadAndShowConsentFormIfRequired(this, err -> { if (ci.canRequestAds()) initAds(); }),
+                err -> { if (ci.canRequestAds()) initAds(); });
+        if (ci.canRequestAds()) initAds();
+    }
+
+    private synchronized void initAds() {
+        if (adsInit) return;
+        adsInit = true;
+        MobileAds.initialize(this, status -> { loadInterstitial(); loadRewarded(); });
+    }
+
+    private void loadInterstitial() {
+        InterstitialAd.load(this, BuildConfig.AD_INTERSTITIAL, new AdRequest.Builder().build(), new InterstitialAdLoadCallback() {
+            @Override public void onAdLoaded(@NonNull InterstitialAd ad) { interstitial = ad; }
+            @Override public void onAdFailedToLoad(@NonNull LoadAdError e) { interstitial = null; ui.postDelayed(MainActivity.this::loadInterstitial, 30000); }
+        });
+    }
+
+    private void loadRewarded() {
+        RewardedAd.load(this, BuildConfig.AD_REWARDED, new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
+            @Override public void onAdLoaded(@NonNull RewardedAd ad) { rewarded = ad; }
+            @Override public void onAdFailedToLoad(@NonNull LoadAdError e) { rewarded = null; ui.postDelayed(MainActivity.this::loadRewarded, 30000); }
+        });
+    }
+
+    private void showAd(final String kind) {
+        if ("rewarded".equals(kind)) {
+            final RewardedAd ad = rewarded;
+            if (ad == null) { notifyJs(kind, false); return; }
+            rewarded = null; rewardEarned = false;
+            ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+                @Override public void onAdDismissedFullScreenContent() { loadRewarded(); notifyJs(kind, rewardEarned); }
+                @Override public void onAdFailedToShowFullScreenContent(@NonNull AdError e) { loadRewarded(); notifyJs(kind, false); }
+            });
+            ad.show(this, item -> rewardEarned = true);
+        } else {
+            final InterstitialAd ad = interstitial;
+            if (ad == null) { notifyJs(kind, false); return; }
+            interstitial = null;
+            ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+                @Override public void onAdDismissedFullScreenContent() { loadInterstitial(); notifyJs(kind, true); }
+                @Override public void onAdFailedToShowFullScreenContent(@NonNull AdError e) { loadInterstitial(); notifyJs(kind, false); }
+            });
+            ad.show(this);
+        }
+    }
+
+    private void notifyJs(String kind, boolean ok) {
+        web.evaluateJavascript("window.__adResult && window.__adResult('" + kind + "'," + ok + ")", null);
+    }
 }
