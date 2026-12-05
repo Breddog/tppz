@@ -7,6 +7,8 @@ def admobApp = System.getenv('ADMOB_APP_ID') ?: 'ca-app-pub-3940256099942544~334
 def admobInt = System.getenv('ADMOB_INTERSTITIAL_ID') ?: 'ca-app-pub-3940256099942544/1033173712'
 def admobRew = System.getenv('ADMOB_REWARDED_ID') ?: 'ca-app-pub-3940256099942544/5224354917'
 
+def vcode = Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
+
 android {
     namespace 'com.breddog.snowfight'
     compileSdk 36
@@ -15,8 +17,8 @@ android {
         applicationId 'com.breddog.snowfight'
         minSdk 24
         targetSdk 36
-        versionCode (System.getenv('VERSION_CODE') ?: '1').toInteger()
-        versionName '1.0.' + (System.getenv('VERSION_CODE') ?: '0')
+        versionCode vcode
+        versionName '1.0.' + vcode
         manifestPlaceholders = [admobAppId: admobApp]
         buildConfigField 'String', 'AD_INTERSTITIAL', '"' + admobInt + '"'
         buildConfigField 'String', 'AD_REWARDED', '"' + admobRew + '"'
