@@ -1,4 +1,4 @@
-name: Build APK
+name: Build APK and AAB
 on:
   push:
     branches: [master]
@@ -13,16 +13,20 @@ jobs:
     runs-on: ubuntu-latest
     env:
       HAS_KEYS: ${{ secrets.KEYSTORE_B64 != '' }}
+      VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '8.7' }
-      - name: Debug APK (для встановлення на телефон)
+        with: { gradle-version: '8.11.1' }
+
+      - name: Debug APK (quick install on a phone)
         working-directory: android
         run: gradle --no-daemon assembleDebug
-      - name: Release AAB (для Play Market, якщо задано підпис)
+
+      # Real upload key (GitHub Secrets) -> signed AAB for Google Play + signed release APK
+      - name: Release AAB + APK (signed with the upload key)
         if: ${{ env.HAS_KEYS == 'true' }}
         working-directory: android
         env:
@@ -35,15 +39,41 @@ jobs:
           ADMOB_REWARDED_ID: ${{ secrets.ADMOB_REWARDED_ID }}
         run: |
           echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > "$KEYSTORE_FILE"
-          gradle --no-daemon bundleRelease
-      - name: Публікація в Releases
+          gradle --no-daemon bundleRelease assembleRelease
+
+      # No keys yet: still verify that the minified release build works, using a throw-away key
+      - name: Release APK check (throw-away key, Google test ad IDs)
+        if: ${{ env.HAS_KEYS != 'true' }}
+        working-directory: android
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/tmp.jks
+          KEYSTORE_PASSWORD: throwaway
+          KEY_ALIAS: tmp
+          KEY_PASSWORD: throwaway
+        run: |
+          keytool -genkeypair -keystore "$KEYSTORE_FILE" -storepass throwaway -keypass throwaway -alias tmp -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=test"
+          gradle --no-daemon assembleRelease
+
+      - name: Publish to Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk snowfight-test.apk
-          gh release view test-apk >/dev/null 2>&1 || gh release create test-apk --title "Тестовий APK" --notes "Остання тестова збірка" --prerelease
+          gh release view test-apk >/dev/null 2>&1 || gh release create test-apk --title "Test build" --notes "Latest test build" --prerelease
           gh release upload test-apk snowfight-test.apk --clobber
+          if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk snowfight-release.apk
+            gh release upload test-apk snowfight-release.apk --clobber
+          fi
+          if [ -f android/app/build/outputs/bundle/release/app-release.aab ]; then
+            cp android/app/build/outputs/bundle/release/app-release.aab snowfight-release.aab
+            gh release upload test-apk snowfight-release.aab --clobber
+          fi
       - uses: actions/upload-artifact@v4
         with:
-          name: snowfight-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: snowfight-build
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/release/*.apk
+            android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: ignore

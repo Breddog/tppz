@@ -96,6 +96,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1a33;color:#fff;fon
     <div class="row" id="adRow" hidden><div>Ads<div class="sub" id="adStatus"></div></div></div>
     <div class="row"><div>Music</div><div class="seg"><button id="musBtn" class="on">🎵</button></div></div>
     <button class="big gray" id="btnBoard2">🏆 High scores</button>
+    <button class="big gold updBtn" hidden>⬇️ Update ready — tap to restart</button>
     <button class="big alt" id="btnResume">▶ Resume</button>
     <button class="big gray" id="btnRestart">↺ Restart</button>
   </div>
@@ -117,6 +118,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1a33;color:#fff;fon
     <button class="big alt" id="btnDemo">No camera (demo room)</button>
     <button class="big gray" id="btnBoard">🏆 High scores</button>
     <div id="status"></div>
+    <button class="big gold updBtn" hidden>⬇️ Update ready — tap to restart</button>
     <p class="warn">⚠️ Play with adults nearby. Clear the floor, move slowly and watch your step.</p>
     <p class="warn" id="bestLine" hidden></p>
   </div>
@@ -656,6 +658,11 @@ const AD = {
   done(ok) { clearTimeout(AD.tm); const c = AD.cb; AD.cb = null; AD.last = Date.now(); if (c) c(ok); }
 };
 window.__adResult = (k, ok) => AD.done(!!ok);
+// автооновлення (Google Play): коли нова версія завантажена, показуємо кнопку «перезапустити»
+let UPD = false;
+function syncUpd() { document.querySelectorAll('.updBtn').forEach(b => { b.hidden = !UPD; }); }
+window.__updateReady = () => { UPD = true; syncUpd(); };
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.updBtn'); if (b) { try { window.AndroidApp.installUpdate(); } catch (_) {} } });
 function giveTurret() { S.turret = true; SND.play('turret_on'); text(W / 2, H * 0.38, 'CRYO TURRET!', '#7ae9ff', 40); S.fx.push({ k: 'wave', t: 0 }); updHud(); }
 function loseTurret() { if (!S.turret) return; S.turret = false; S.hold = null; SND.play('turret_off'); text(W / 2, H * 0.46, 'TURRET BROKEN', '#ff9aa8', 34); updHud(); }
 function revive() {
@@ -670,7 +677,8 @@ function gameOver() {
   let nm = ''; try { nm = localStorage.getItem('elfName') || ''; } catch (e) {}
   $('overCard').innerHTML = '<h1>🎅 Game over</h1><p>You reached <b>level ' + S.level + '</b><br>Attackers defeated: <b>' + S.hits + '</b></p>' +
     (!S.revived && AD.ready('rewarded') ? '<button class="big gold" id="ovRevive">📺 Continue with the Cryo Turret</button>' : '') +
-    '<input id="ovName" maxlength="14" placeholder="Your name" value="' + esc(nm) + '"><button class="big alt" id="ovSave">🏆 Save to high scores</button><button class="big" id="ovAgain">↺ Play again</button>';
+    '<input id="ovName" maxlength="14" placeholder="Your name" value="' + esc(nm) + '"><button class="big alt" id="ovSave">🏆 Save to high scores</button><button class="big" id="ovAgain">↺ Play again</button>' + '<button class="big gold updBtn" hidden>⬇️ Update ready — tap to restart</button>';
+  syncUpd();
   $('over').hidden = false;
   $('ovSave').onclick = () => { const i = boardAdd($('ovName').value.trim()); $('overCard').innerHTML = '<h1>🏆 High scores</h1>' + boardHtml(i) + '<button class="big" id="ovAgain2">↺ Play again</button>'; $('ovAgain2').onclick = playAgain; };
   $('ovAgain').onclick = playAgain;

@@ -9,14 +9,14 @@ def admobRew = System.getenv('ADMOB_REWARDED_ID') ?: 'ca-app-pub-394025609994254
 
 android {
     namespace 'com.breddog.snowfight'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId 'com.breddog.snowfight'
         minSdk 24
-        targetSdk 34
-        versionCode 1
-        versionName '0.2-test'
+        targetSdk 36
+        versionCode (System.getenv('VERSION_CODE') ?: '1').toInteger()
+        versionName '1.0.' + (System.getenv('VERSION_CODE') ?: '0')
         manifestPlaceholders = [admobAppId: admobApp]
         buildConfigField 'String', 'AD_INTERSTITIAL', '"' + admobInt + '"'
         buildConfigField 'String', 'AD_REWARDED', '"' + admobRew + '"'
@@ -35,7 +35,9 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (System.getenv('KEYSTORE_FILE')) signingConfig signingConfigs.release
         }
     }
@@ -48,6 +50,7 @@ android {
 
 dependencies {
     implementation 'androidx.webkit:webkit:1.11.0'
-    implementation 'com.google.android.gms:play-services-ads:23.3.0'
+    implementation 'com.google.android.gms:play-services-ads:23.6.0'
+    implementation 'com.google.android.play:app-update:2.1.0'
     implementation 'com.google.android.ump:user-messaging-platform:2.2.0'
 }
