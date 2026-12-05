@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
     private volatile RewardedAd rewarded;
     private boolean adsInit = false;
     private boolean rewardEarned = false;
-    private volatile String intErr = "завантаження…", rewErr = "завантаження…";
+    private volatile String intErr = "loading…", rewErr = "loading…";
 
     @Override
     protected void onCreate(Bundle b) {
@@ -130,7 +130,7 @@ public class MainActivity extends Activity {
             return "rewarded".equals(kind) ? rewarded != null : interstitial != null;
         }
         @JavascriptInterface public String status() {
-            return "SDK: " + (adsInit ? "запущено" : "чекає згоди") + "; нагорода: " + (rewarded != null ? "готова" : rewErr) + "; міжсторінкова: " + (interstitial != null ? "готова" : intErr);
+            return "SDK: " + (adsInit ? "started" : "waiting for consent") + "; rewarded: " + (rewarded != null ? "ready" : rewErr) + "; interstitial: " + (interstitial != null ? "ready" : intErr);
         }
         @JavascriptInterface public void show(final String kind) {
             runOnUiThread(() -> showAd(kind));
@@ -155,15 +155,15 @@ public class MainActivity extends Activity {
 
     private void loadInterstitial() {
         InterstitialAd.load(this, BuildConfig.AD_INTERSTITIAL, new AdRequest.Builder().build(), new InterstitialAdLoadCallback() {
-            @Override public void onAdLoaded(@NonNull InterstitialAd ad) { interstitial = ad; intErr = "готова"; }
-            @Override public void onAdFailedToLoad(@NonNull LoadAdError e) { interstitial = null; intErr = "помилка " + e.getCode() + " " + e.getMessage(); ui.postDelayed(MainActivity.this::loadInterstitial, 30000); }
+            @Override public void onAdLoaded(@NonNull InterstitialAd ad) { interstitial = ad; intErr = "ready"; }
+            @Override public void onAdFailedToLoad(@NonNull LoadAdError e) { interstitial = null; intErr = "error " + e.getCode() + " " + e.getMessage(); ui.postDelayed(MainActivity.this::loadInterstitial, 30000); }
         });
     }
 
     private void loadRewarded() {
         RewardedAd.load(this, BuildConfig.AD_REWARDED, new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
-            @Override public void onAdLoaded(@NonNull RewardedAd ad) { rewarded = ad; rewErr = "готова"; }
-            @Override public void onAdFailedToLoad(@NonNull LoadAdError e) { rewarded = null; rewErr = "помилка " + e.getCode() + " " + e.getMessage(); ui.postDelayed(MainActivity.this::loadRewarded, 30000); }
+            @Override public void onAdLoaded(@NonNull RewardedAd ad) { rewarded = ad; rewErr = "ready"; }
+            @Override public void onAdFailedToLoad(@NonNull LoadAdError e) { rewarded = null; rewErr = "error " + e.getCode() + " " + e.getMessage(); ui.postDelayed(MainActivity.this::loadRewarded, 30000); }
         });
     }
 
