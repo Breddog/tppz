@@ -25,9 +25,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1a33;color:#fff;fon
 #hint{position:fixed;left:0;right:0;bottom:calc(122px + var(--sab));text-align:center;font-weight:800;font-size:18px;text-shadow:0 2px 6px rgba(0,0,0,.7);pointer-events:none;transition:opacity .6s;padding:0 20px}
 #banner{position:fixed;left:0;right:0;top:26%;text-align:center;font-weight:900;font-size:34px;line-height:1.15;text-shadow:0 3px 10px rgba(0,0,0,.7),0 0 18px rgba(255,220,80,.9);pointer-events:none;opacity:0;transform:scale(.7);transition:opacity .25s,transform .25s;padding:0 18px;color:#fff6c2;white-space:pre-line}
 #banner.on{opacity:1;transform:scale(1)}
-.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:calc(14px + var(--sat)) 14px calc(14px + var(--sab));background:rgba(8,16,40,.78);overflow:auto;touch-action:pan-y}
-.card{width:100%;max-width:440px;background:linear-gradient(160deg,#16356b,#0f2250);border:3px solid #fff;border-radius:26px;padding:20px 18px;box-shadow:0 12px 40px rgba(0,0,0,.5);text-align:center}
+.overlay{position:fixed;inset:0;display:flex;align-items:flex-start;justify-content:center;padding:calc(14px + var(--sat)) 14px calc(14px + var(--sab));background:rgba(8,16,40,.78);overflow:auto;touch-action:pan-y}
+.card{margin:auto;width:100%;max-width:440px;background:linear-gradient(160deg,#16356b,#0f2250);border:3px solid #fff;border-radius:26px;padding:20px 18px;box-shadow:0 12px 40px rgba(0,0,0,.5);text-align:center}
 .card h1{margin:0 0 6px;font-size:30px;line-height:1.1}
+@media (max-height:520px){.card ul{display:none}}
+@media (max-height:600px){.card{padding:12px 14px}.card h1{font-size:24px}.card p,.card ul,.card li{font-size:14px;margin-top:4px;margin-bottom:4px}.hof{margin:4px 0 6px;padding:5px 10px}.hof div{font-size:14px}.big{padding-top:10px!important;padding-bottom:10px!important}}
 .card p{margin:8px 0;font-size:16px;line-height:1.35;opacity:.95}
 .card ul{list-style:none;padding:0;margin:10px 0;text-align:left;font-size:16px}
 .card li{margin:6px 0}
@@ -49,6 +51,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1a33;color:#fff;fon
 .chips{position:fixed;left:calc(12px + var(--sal));top:calc(92px + var(--sat));display:flex;flex-direction:column;gap:6px;pointer-events:none}
 #over{z-index:50}
 .card input{width:100%;margin:8px 0 4px;padding:12px;border-radius:14px;border:3px solid #fff;background:rgba(255,255,255,.12);color:#fff;font-size:18px;text-align:center}
+.hof{margin:8px 0 10px;padding:8px 12px;border-radius:14px;background:rgba(255,229,138,.16);border:1px solid rgba(255,229,138,.45);cursor:pointer;text-align:left}.hof b{display:block;color:#ffe58a;font-size:13px;letter-spacing:.04em;margin-bottom:3px}.hof div{display:flex;justify-content:space-between;gap:10px;font-size:16px;line-height:1.5}.hof span:last-child{opacity:.85;white-space:nowrap}.hof .me{color:#ffe58a}.rank{font-size:22px;margin:4px 0 8px;color:#ffe58a;font-weight:800}
 .tbl{width:100%;border-collapse:collapse;margin:10px 0;font-size:16px}.tbl th,.tbl td{padding:7px 6px;border-bottom:1px solid rgba(255,255,255,.2)}.tbl th{color:#ffe58a;font-size:13px}.tbl tr.me td{background:rgba(255,210,63,.25);font-weight:800}
 .calib{position:fixed;left:12px;right:12px;bottom:calc(14px + var(--sab));background:rgba(10,25,60,.88);border:3px solid #fff;border-radius:22px;padding:12px 14px;text-align:center;font-size:17px;font-weight:800}
 .calib .big{margin-top:8px;padding:11px;font-size:18px}
@@ -107,6 +110,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1a33;color:#fff;fon
   <div class="card">
     <h1>🎄 Snow Battle</h1>
     <p>Elves, snowmen, penguins, bears and even Santa — on parachutes, sleds and little planes. Fight them off with snowballs!</p>
+    <div class="hof" id="hof"></div>
     <ul>
       <li>❄️ Tap the screen to throw a snowball</li>
       <li>❤️ Three hearts: every attacker who reaches you takes one</li>
@@ -120,7 +124,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1a33;color:#fff;fon
     <div id="status"></div>
     <button class="big gold updBtn" hidden>⬇️ Update ready — tap to restart</button>
     <p class="warn">⚠️ Play with adults nearby. Clear the floor, move slowly and watch your step.</p>
-    <p class="warn" id="bestLine" hidden></p>
   </div>
 </div>
 
@@ -412,6 +415,7 @@ function startLevel(L, first) {
   const nt = Object.keys(TK_UNLOCK).filter(k => TK_UNLOCK[k] === L);
   if (nt.length) { msg += '\nNew token: ' + nt.map(k => TOKENS[k].name).join(', '); S.forceTk = nt[0]; S.tokT = Math.min(S.tokT, 5); }
   if (L === 2 && AD.on()) msg += '\nWatch an ad to get the Cryo Turret!';
+  { const b0 = boardLoad()[0]; if (b0 && L > 1 && L === b0.l) msg += '\n🏆 Record of ' + b0.n + ' — one more level!'; else if (b0 && L === b0.l + 1) msg += '\n🏆 You beat the record of ' + b0.n + '!'; }
   if (!first) SND.play('level_up');
   banner(msg, 2600);
   updHud();
@@ -619,6 +623,7 @@ function updHud() {
   $('hudLevel').textContent = 'Level ' + S.level + ' · ' + Math.min(S.lv.resolved, S.lv.quota) + '/' + S.lv.quota;
   $('hudElves').textContent = '❤️'.repeat(Math.max(0, S.lives)) + '🖤'.repeat(Math.max(0, 3 - S.lives));
   const ch = [];
+  { const b0 = boardLoad()[0]; if (b0) ch.push('🏆 ' + esc(b0.n) + ' · level ' + b0.l); }
   if (S.turret) ch.push('🧊 Cryo Turret · until a heart is lost ❤️');
   if (S.weapon) ch.push(({ big: '⚪ Big', burst: '💠 Burst', laser: '🔆 Laser' })[S.weapon.type] + ' ' + fmt(S.weapon.t));
   if (S.cape) ch.push('🛡 Cape ×' + S.cape.hits + ' ' + fmt(S.cape.t));
@@ -627,13 +632,34 @@ function updHud() {
 }
 
 /* ---------- рекорди ---------- */
+if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) { r = Math.min(Array.isArray(r) ? r[0] : (r || 0), Math.abs(w) / 2, Math.abs(h) / 2); this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); };
+}
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 function boardLoad() { try { const a = JSON.parse(localStorage.getItem('elfBoard2') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+const better = (x, y) => x.l > y.l || (x.l === y.l && x.k > y.k);
+function boardRank(l, k) {                                       // яке місце посів би результат (0 = перше); -1 — не потрапляє в топ-10
+  const a = boardLoad(); let i = 0; while (i < a.length && !better({ l, k }, a[i])) i++;
+  return i < 10 ? i : -1;
+}
 function boardAdd(name) {
   const rec = { n: (name || 'Player').slice(0, 14), l: S.level, k: S.hits, d: Date.now() }, a = boardLoad(); a.push(rec);
   a.sort((x, y) => y.l - x.l || y.k - x.k); const top = a.slice(0, 10);
   try { localStorage.setItem('elfBoard2', JSON.stringify(top)); localStorage.setItem('elfName', rec.n); } catch (e) {}
-  return top.indexOf(rec);
+  renderHof();
+  return top.findIndex(r => r.d === rec.d);
+}
+function boardRename(d, name) {
+  const a = boardLoad(), r = a.find(x => x.d === d); if (!r) return -1;
+  r.n = (name || 'Player').slice(0, 14);
+  try { localStorage.setItem('elfBoard2', JSON.stringify(a)); localStorage.setItem('elfName', r.n); } catch (e) {}
+  renderHof(); return a.indexOf(r);
+}
+// «Зал слави»: імена трійки найкращих — на стартовому екрані ще до початку гри
+function renderHof() {
+  const el = $('hof'); if (!el) return; const a = boardLoad().slice(0, 3);
+  el.innerHTML = a.length ? '<b>🏆 HALL OF FAME</b>' + a.map((r, i) => '<div class="' + (i === 0 ? 'me' : '') + '"><span>' + ['🥇', '🥈', '🥉'][i] + ' ' + esc(r.n) + '</span><span>level ' + r.l + ' · ' + r.k + ' defeated</span></div>').join('')
+                  : '<b>🏆 HALL OF FAME</b><div><span>No records yet — set the first one!</span></div>';
 }
 function boardHtml(hl) {
   const a = boardLoad(); if (!a.length) return '<p class="sub">Nothing here yet — be the first!</p>';
@@ -677,10 +703,24 @@ function gameOver() {
   let nm = ''; try { nm = localStorage.getItem('elfName') || ''; } catch (e) {}
   $('overCard').innerHTML = '<h1>🎅 Game over</h1><p>You reached <b>level ' + S.level + '</b><br>Attackers defeated: <b>' + S.hits + '</b></p>' +
     (!S.revived && AD.ready('rewarded') ? '<button class="big gold" id="ovRevive">📺 Continue with the Cryo Turret</button>' : '') +
+    '<div id="ovRank"></div>' +
     '<input id="ovName" maxlength="14" placeholder="Your name" value="' + esc(nm) + '"><button class="big alt" id="ovSave">🏆 Save to high scores</button><button class="big" id="ovAgain">↺ Play again</button>' + '<button class="big gold updBtn" hidden>⬇️ Update ready — tap to restart</button>';
   syncUpd();
   $('over').hidden = false;
-  $('ovSave').onclick = () => { const i = boardAdd($('ovName').value.trim()); $('overCard').innerHTML = '<h1>🏆 High scores</h1>' + boardHtml(i) + '<button class="big" id="ovAgain2">↺ Play again</button>'; $('ovAgain2').onclick = playAgain; };
+  // результат, що потрапляє в топ-10, записується одразу (під збереженим іменем), ім'я можна змінити
+  const q = S.hits >= 5 ? boardRank(S.level, S.hits) : -1; let saved = null;
+  const b0 = boardLoad()[0];
+  if (q >= 0) {
+    const i = boardAdd(nm || 'Player'); saved = boardLoad()[i];
+    $('ovRank').innerHTML = i === 0 ? '<div class="rank">🥇 NEW RECORD!</div>' : '<div class="rank">🏅 #' + (i + 1) + ' on the board!</div>';
+    SND.play('level_up'); if (i === 0) for (let k = 0; k < 4; k++) setTimeout(() => SND.play('level_up'), 220 * (k + 1));
+    $('ovSave').textContent = '✏️ Save my name';
+  } else $('ovRank').innerHTML = b0 ? '<p class="sub">Record: <b>' + esc(b0.n) + '</b> — level ' + b0.l + '. Can you beat it?</p>' : '';
+  $('ovSave').onclick = () => {
+    const nmv = $('ovName').value.trim(); let i;
+    if (saved) i = boardRename(saved.d, nmv); else { i = boardAdd(nmv); }
+    $('overCard').innerHTML = '<h1>🏆 High scores</h1>' + boardHtml(i) + '<button class="big" id="ovAgain2">↺ Play again</button>'; $('ovAgain2').onclick = playAgain;
+  };
   $('ovAgain').onclick = playAgain;
   const rv = $('ovRevive'); if (rv) rv.onclick = () => AD.show('rewarded', ok => { if (ok) revive(); else rv.hidden = true; });
 }
@@ -2050,7 +2090,7 @@ $('musBtn').addEventListener('click', () => { S.music = !S.music; $('musBtn').te
 $('btnBoard').addEventListener('click', () => showBoard());
 $('btnBoard2').addEventListener('click', () => showBoard(() => {}));
 document.addEventListener('visibilitychange', () => { if (document.hidden && !S.xr && S.started && $('settings').hidden) openSettings(true); });
-{ const b0 = boardLoad()[0]; if (b0) { $('bestLine').hidden = false; $('bestLine').textContent = '🏆 Best: level ' + b0.l + ', defeated ' + b0.k + ' (' + b0.n + ')'; } }
+renderHof();
 hv();
 { const why = camBlockReason(); if (why) { $('status').textContent = '📷 ' + why; } }
 
